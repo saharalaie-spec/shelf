@@ -31,7 +31,10 @@ Who does each: **you** (accounts, money, testing) or **Claude** (code).
 
 **Before inviting people** (from Anthropic's founder's playbook, MVP stage):
 
-- [ ] **Security review.** Claude: sign-in, what friends can and can't see, input checks, outdated libraries.
+- [x] **Security review.** Done (December 2026): no way found to see or change someone else's things. Fixed: a limit
+  on codes per network (20 an hour) and on texts overall (500 a day), 40 photo reads per person a day, security
+  headers, https-only covers, Next.js 16.4.6. You: in Twilio, Messaging → Settings → Geo permissions, allow only the
+  United States (and Canada if wanted).
 - [ ] **"Very disappointed" question.** Claude: "How would you feel if you could no longer use Trove?" on the
   feedback page; more than 40% "very disappointed" is a meaningful sign people need it.
 - [ ] **Coming back.** Claude: day-7 and day-30 return rates on the Numbers page, next to weekly next-finders. You:

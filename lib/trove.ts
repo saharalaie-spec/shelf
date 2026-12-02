@@ -57,6 +57,21 @@ export type ItemFilter = {
 };
 
 /**
+ * A cover link as it's saved: secure web addresses only. A plain http one becomes https (catalogs that still hand
+ * those out serve both); anything else is dropped, so a cover can't point at some other kind of address.
+ */
+export function safeCover(url: unknown): string | null {
+  if (typeof url !== "string" || !url.trim()) return null;
+  try {
+    const u = new URL(url.trim());
+    if (u.protocol === "http:") u.protocol = "https:";
+    return u.protocol === "https:" && u.hostname.includes(".") ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A user's items. Private ones are only included when `includePrivate` is set, which only the
  * owner's own views should do: friends, public profiles and share links never see them. The same goes
  * for who recommended what, which is the owner's business.
@@ -125,7 +140,7 @@ export async function addItems(
       title: h.title,
       author: h.author,
       year: h.year,
-      coverUrl: h.coverUrl,
+      coverUrl: safeCover(h.coverUrl),
       categories: h.categories,
       addedAt,
       status: statusFor(kind, h.status),
