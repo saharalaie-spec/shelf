@@ -393,6 +393,14 @@ const MIGRATIONS: { id: string; statements: string[] }[] = [
       `UPDATE books SET author = REPLACE(author, 'Movie · ', 'Film · ') WHERE kind = 'screen' AND author LIKE 'Movie · %'`,
     ],
   },
+  {
+    id: "2026-12-02-limits",
+    statements: [
+      // How often something has been done in its current window: code requests per network, photo reads per person
+      // (lib/limits.ts).
+      `CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)`,
+    ],
+  },
 ];
 
 async function migrate(client: Client) {
