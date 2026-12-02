@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Contact, LegalPage } from "@/components/LegalPage";
+import { LegalPage, SupportAndFeedback } from "@/components/LegalPage";
 
 export const metadata: Metadata = { title: "Terms · Trove" };
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of use" updated="November 20, 2026">
+    <LegalPage title="Terms of use" updated="December 2, 2026">
       <p>By using Trove you agree to these terms. They&rsquo;re short; please read them.</p>
 
       <h2>Using Trove</h2>
       <ul>
-        <li>Trove is free for personal use. You need to be at least 13.</li>
+        <li>Trove is free for personal use. You need to be at least 16.</li>
         <li>Keep your sign-in codes to yourself; you&rsquo;re responsible for what happens in your account.</li>
         <li>
           Be decent: don&rsquo;t post anything unlawful, hateful or harassing, don&rsquo;t pretend to be someone else, and
@@ -51,16 +51,23 @@ export default function TermsPage() {
       <h2>No guarantees</h2>
       <p>
         Trove is provided as it is, without warranties. We do our best to keep it running and your things safe, but we
-        can&rsquo;t promise it will always be available or free of mistakes, and to the extent the law allows we
-        aren&rsquo;t liable for losses from using it. We may change or end features, and we may suspend accounts that
-        break these terms.
+        can&rsquo;t promise it will always be available or free of mistakes.
+      </p>
+      <p>
+        We aren&rsquo;t responsible for any loss that comes from using Trove, except where the law says we must be (for
+        example, consumer protection laws in the European Union, the United Kingdom and some US states, which
+        don&rsquo;t let a service rule out every kind of responsibility).
+      </p>
+      <p>We may change or end features, and we may suspend accounts that break these terms.
       </p>
 
-      <h2>Changes and questions</h2>
+      <h2>Changes</h2>
       <p>
-        If these terms change, we&rsquo;ll update this page and the date above; using Trove after that means you accept
-        them. For questions, <Contact />.
+        If these terms change, we&rsquo;ll update this page and the date at the top; using Trove after that means you
+        accept them.
       </p>
+
+      <SupportAndFeedback />
     </LegalPage>
   );
 }

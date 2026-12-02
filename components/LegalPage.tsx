@@ -31,14 +31,29 @@ export function LegalPage({ title, updated, children }: { title: string; updated
   );
 }
 
-/** "email hello@…" as a link, or the in-app route when no address is set. */
-export function Contact() {
+/** Where to get help (the support address, CONTACT_EMAIL) and where to send ideas (the app's Send feedback). */
+export function SupportAndFeedback() {
   const email = contactEmail();
-  return email ? (
+  return (
     <>
-      email <a href={`mailto:${email}`}>{email}</a>
+      <h2>Support and feedback</h2>
+      <ul>
+        <li>
+          <strong>Support</strong>: for help with your account, questions about this page, or a privacy request (a copy of
+          your information, or deleting it),{" "}
+          {email ? (
+            <>
+              email <a href={`mailto:${email}`}>{email}</a>.
+            </>
+          ) : (
+            <>use &ldquo;Send feedback&rdquo; in your account in the app.</>
+          )}
+        </li>
+        <li>
+          <strong>Feedback</strong>: for ideas, problems or anything you&rsquo;d change, tap &ldquo;Send feedback&rdquo; in
+          your account in the app.
+        </li>
+      </ul>
     </>
-  ) : (
-    <>use &ldquo;Send feedback&rdquo; in your account in the app</>
   );
 }
