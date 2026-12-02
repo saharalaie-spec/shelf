@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Contact, LegalPage } from "@/components/LegalPage";
+import { LegalPage, SupportAndFeedback } from "@/components/LegalPage";
 
 export const metadata: Metadata = { title: "Terms · Trove" };
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of use" updated="November 20, 2026">
+    <LegalPage title="Terms of use" updated="December 2, 2026">
       <p>By using Trove you agree to these terms. They&rsquo;re short; please read them.</p>
 
       <h2>Using Trove</h2>
       <ul>
-        <li>Trove is free for personal use. You need to be at least 18.</li>
+        <li>Trove is free for personal use. You need to be at least 16.</li>
         <li>Keep your sign-in codes to yourself; you&rsquo;re responsible for what happens in your account.</li>
         <li>
           Be decent: don&rsquo;t post anything unlawful, hateful or harassing, don&rsquo;t pretend to be someone else, and
@@ -56,11 +56,13 @@ export default function TermsPage() {
         break these terms.
       </p>
 
-      <h2>Changes and questions</h2>
+      <h2>Changes</h2>
       <p>
-        If these terms change, we&rsquo;ll update this page and the date above; using Trove after that means you accept
-        them. For questions, <Contact />.
+        If these terms change, we&rsquo;ll update this page and the date at the top; using Trove after that means you
+        accept them.
       </p>
+
+      <SupportAndFeedback />
     </LegalPage>
   );
 }

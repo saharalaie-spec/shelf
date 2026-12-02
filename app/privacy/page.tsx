@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { Contact, LegalPage } from "@/components/LegalPage";
+import { LegalPage, SupportAndFeedback } from "@/components/LegalPage";
 
 export const metadata: Metadata = { title: "Privacy · Trove" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="November 20, 2026">
+    <LegalPage title="Privacy policy" updated="December 2, 2026">
       <p>
         Trove is a place to keep the books, podcasts, films, shows and places you love, and to find what&rsquo;s next
-        through your friends. This page says what we keep about you, why, who else handles it, and how to remove it.
+        through your friends. This page says what we keep about you, why, who can see it, and how to remove it.
       </p>
 
       <h2>What we keep</h2>
@@ -17,7 +17,7 @@ export default function PrivacyPage() {
           <strong>Your phone number or email</strong>, to send your sign-in codes and to know it&rsquo;s you.
         </li>
         <li>
-          <strong>Your profile</strong>: your name, an optional photo, and your link name, if you choose them.
+          <strong>Your profile</strong>: your name, plus a photo and a name for your profile link if you add them.
         </li>
         <li>
           <strong>What you save</strong>: titles, places, your notes, tags, who recommended something, and what you mark
@@ -53,18 +53,6 @@ export default function PrivacyPage() {
         Your number is shared only with the text-message provider that delivers the code.
       </p>
 
-      <h2>Services that handle it for us</h2>
-      <ul>
-        <li>Vercel hosts Trove; Turso stores its database.</li>
-        <li>Twilio delivers sign-in texts; Resend delivers sign-in emails.</li>
-        <li>Anthropic (Claude) reads photos you choose and suggests ideas from what you&rsquo;ve saved.</li>
-        <li>
-          Searches you type go to catalogs and maps to find matches: Open Library, Google Books, Apple Podcasts, TMDB,
-          TVmaze, OpenStreetMap and Google Maps. They get the search, not who you are.
-        </li>
-      </ul>
-      <p>Each handles your information only to provide its service to Trove.</p>
-
       <h2>Removing it</h2>
       <p>
         You can delete anything you&rsquo;ve saved at any time. To delete everything, open your account in the app and
@@ -73,14 +61,14 @@ export default function PrivacyPage() {
 
       <h2>Age</h2>
       <p>
-        Trove is for people 18 and older. We don&rsquo;t knowingly keep information about anyone younger; if we learn
+        Trove is for people 16 and older. We don&rsquo;t knowingly keep information about anyone younger; if we learn
         we have, we delete it.
       </p>
 
-      <h2>Changes and questions</h2>
-      <p>
-        If this policy changes, we&rsquo;ll update this page and the date above. For questions or requests, <Contact />.
-      </p>
+      <h2>Changes</h2>
+      <p>If this policy changes, we&rsquo;ll update this page and the date at the top.</p>
+
+      <SupportAndFeedback />
     </LegalPage>
   );
 }
