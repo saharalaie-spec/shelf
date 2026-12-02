@@ -18,6 +18,7 @@ import { Cover } from "./Cover";
 import { SpotTile } from "./Spot";
 import { MoodCard } from "./MoodCard";
 import { PmfQuestion } from "./PmfQuestion";
+import { PushPrompt } from "./PushPrompt";
 import { AvatarButton, FriendsButton } from "./HeaderButtons";
 import { Avatar, Icon, KIND_ICON, Wordmark, useHydrated } from "./ui";
 
@@ -85,6 +86,7 @@ export function Home({ user, pendingRequests, summaries, today, thanks, notices,
       {notices.length > 0 && <NoticesCard notices={notices} />}
       {thanks.length > 0 && <ThanksCard thanks={thanks} />}
       {askPmf && <PmfCard />}
+      <PushPrompt />
 
       <button
         onClick={() => setCapturing(true)}
@@ -158,7 +160,6 @@ const NOTICE: Record<Notice["kind"], (name: string) => string> = {
   juno: (n) => `Meet ${n}, your imaginary friend. Her taste grew from what you love.`,
 };
 
-/** Someone you invited joined, or said yes: until you put it away, or look at their trove. */
 const PMF_LATER = "trove:pmf:later";
 const PMF_LATER_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -196,6 +197,7 @@ function PmfCard() {
   );
 }
 
+/** Someone you invited joined, or said yes: until you put it away, or look at their trove. */
 function NoticesCard({ notices }: { notices: Notice[] }) {
   const [shown, setShown] = useState(notices);
   const put = (id: string) => {

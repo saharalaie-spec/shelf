@@ -7,5 +7,9 @@
 	<array>
 		<string>applinks:mytrove.me</string>
 	</array>
+	<!-- Push notifications (messages, friend requests, invitees joining); see APP.md. Xcode switches this to
+	     production when it archives a build for TestFlight or the App Store. -->
+	<key>aps-environment</key>
+	<string>development</string>
 </dict>
 </plist>

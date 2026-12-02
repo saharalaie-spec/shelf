@@ -4,6 +4,7 @@ import type { Row } from "@libsql/client";
 import { track } from "./activity";
 import { AuthError } from "./auth";
 import { db } from "./db";
+import { pushLater } from "./push";
 import { photoUrl } from "./photos";
 import { isSampleId } from "./sample";
 import { areFriends } from "./social";
@@ -65,6 +66,13 @@ export async function sendMessage(fromId: string, toId: string, body: string, it
       !(await client.execute({ sql: "SELECT 1 FROM messages WHERE from_user = ? AND to_user = ? LIMIT 1", args: [toId, fromId] })).rows.length);
   await client.batch([insert(fromId, toId, text, now, item), ...(juno ? [insert(toId, fromId, JUNO_REPLY(item), now + 1, null)] : [])], "write");
   await track("message", { userId: fromId, ref: toId });
+  // On their phone: who it's from, and what they wrote.
+  const sender = (await client.execute({ sql: "SELECT name FROM users WHERE id = ?", args: [fromId] })).rows[0]?.name;
+  pushLater(toId, {
+    title: sender ? String(sender) : "A friend on Trove",
+    body: item ? `About ${item.title}: ${text}` : text,
+    url: `/messages/${fromId}`,
+  });
 }
 
 /** Everyone you've written with, latest first, with what's waiting unread. */
