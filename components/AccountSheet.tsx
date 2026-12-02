@@ -204,6 +204,15 @@ function AccountBody({
         Sign out on all devices
       </Button>
       <DeleteAccount />
+      <p className="pb-2 text-center text-[13px] text-muted">
+        <Link href="/privacy" className="underline underline-offset-2">
+          Privacy
+        </Link>
+        {" · "}
+        <Link href="/terms" className="underline underline-offset-2">
+          Terms
+        </Link>
+      </p>
     </div>
   );
 }
