@@ -32,6 +32,8 @@ export type MetricsInput = {
   friendships: { userId: string; friendId: string }[];
   /** When someone saved something from a friend's trove (the sample friend's picks left out). */
   savedFromFriends: { userId: string; at: number }[];
+  /** Each person's latest answer to "How would you feel if you could no longer use Trove?" (lib/pmf.ts). */
+  pmf?: { userId: string; answer: string; reason: string | null; at: number }[];
   /** When counting started: nothing before this was recorded. */
   since: number;
   now: number;
@@ -85,8 +87,19 @@ export type Numbers = {
     /** Saved from a friend in the last 7 days, in all and per active person. Goal: 1 each. */
     savedFromFriends: number;
     savedPerActive: number | null;
+    /** Of everyone who's been here long enough to tell, the share active again 7 to 13 days after joining. Goal: 40%. */
+    backAfterWeek: Back;
+    /** The same, 30 to 59 days after joining. Goal: 25%. */
+    backAfterMonth: Back;
+    /** "Very disappointed" if they could no longer use Trove, of everyone who answered. Goal: over 40%. */
+    pmf: { very: number; somewhat: number; not: number; share: number | null };
   };
+  /** Why the "very disappointed" ones love it, newest first. */
+  pmfReasons: { answer: string; reason: string; at: number }[];
 };
+
+/** Of `of` people who've had the whole window, `back` came back in it. */
+export type Back = { share: number | null; back: number; of: number };
 
 /** "2026-10-24" for a moment, in the given time zone. */
 export function dayKey(at: number, timeZone: string) {
@@ -253,6 +266,20 @@ export function computeNumbers(input: MetricsInput): Numbers {
     })
     .filter((c) => c.joined > 0);
 
+  // The same across everyone who joined since counting started and has had the whole window.
+  const backOverall = (from: number, to: number): Back => {
+    const eligible = joinedSince.filter((u) => daysBetween(day(u.createdAt), today) >= to);
+    const back = eligible.filter((u) => {
+      const joined = day(u.createdAt);
+      return [...active].some(([d, ids]) => ids.has(u.id) && daysBetween(joined, d) >= from && daysBetween(joined, d) <= to);
+    }).length;
+    return { share: eligible.length ? back / eligible.length : null, back, of: eligible.length };
+  };
+
+  const answers = (input.pmf ?? []).filter((a) => counted(a.userId));
+  const tally = (answer: string) => answers.filter((a) => a.answer === answer).length;
+  const pmf = { very: tally("very"), somewhat: tally("somewhat"), not: tally("not"), share: answers.length ? tally("very") / answers.length : null };
+
   return {
     since: input.since,
     timeZone: tz,
@@ -284,6 +311,14 @@ export function computeNumbers(input: MetricsInput): Numbers {
       activeWeekly: share(weekActive.size),
       savedFromFriends: savedThisWeek,
       savedPerActive: weekActive.size ? savedThisWeek / weekActive.size : null,
+      backAfterWeek: backOverall(7, 13),
+      backAfterMonth: backOverall(30, 59),
+      pmf,
     },
+    pmfReasons: answers
+      .filter((a) => a.reason)
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 20)
+      .map((a) => ({ answer: a.answer, reason: a.reason!, at: a.at })),
   };
 }

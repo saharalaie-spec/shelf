@@ -120,7 +120,45 @@ export function NumbersView({ numbers: n }: { numbers: Numbers }) {
           met={n.invites.conversion === null ? null : n.invites.conversion >= 0.5}
           note={`${n.invites.joins} joined of ${n.invites.opens} who opened an invite`}
         />
+        <Goal
+          label="Back after a week"
+          value={pct(g.backAfterWeek.share)}
+          goal="40%"
+          met={g.backAfterWeek.share === null ? null : g.backAfterWeek.share >= 0.4}
+          note={g.backAfterWeek.of ? `${g.backAfterWeek.back} of ${g.backAfterWeek.of} active again on days 7 to 13` : "Too soon to tell"}
+        />
+        <Goal
+          label="Back after a month"
+          value={pct(g.backAfterMonth.share)}
+          goal="25%"
+          met={g.backAfterMonth.share === null ? null : g.backAfterMonth.share >= 0.25}
+          note={g.backAfterMonth.of ? `${g.backAfterMonth.back} of ${g.backAfterMonth.of} active again on days 30 to 59` : "Too soon to tell"}
+        />
+        <Goal
+          label="“Very disappointed” without it"
+          value={pct(g.pmf.share)}
+          goal="over 40%"
+          met={g.pmf.share === null ? null : g.pmf.share > 0.4}
+          note={
+            g.pmf.very + g.pmf.somewhat + g.pmf.not
+              ? `${g.pmf.very} very · ${g.pmf.somewhat} somewhat · ${g.pmf.not} not, of ${g.pmf.very + g.pmf.somewhat + g.pmf.not} who answered`
+              : "No answers yet: asked after a week and 5 saves"
+          }
+        />
       </div>
+      {n.pmfReasons.length > 0 && (
+        <>
+          <h3 className="mt-6 text-[15px] font-medium">What they said Trove gives them</h3>
+          <ul className="mt-2 space-y-2">
+            {n.pmfReasons.map((r) => (
+              <li key={r.at} className="rounded-2xl bg-surface p-3 text-[14px] leading-snug shadow-book">
+                <span className="text-muted">{r.answer === "very" ? "Very" : r.answer === "somewhat" ? "Somewhat" : "Not"} disappointed · </span>
+                {r.reason}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <H2>Active</H2>
       <p className="mt-1 text-[14px] leading-snug text-muted">

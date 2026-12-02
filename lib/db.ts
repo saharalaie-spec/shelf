@@ -401,6 +401,18 @@ const MIGRATIONS: { id: string; statements: string[] }[] = [
       `CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)`,
     ],
   },
+  {
+    id: "2026-12-02-pmf",
+    statements: [
+      // "How would you feel if you could no longer use Trove?": each person's latest answer (lib/pmf.ts).
+      `CREATE TABLE IF NOT EXISTS pmf_answers (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        answer TEXT NOT NULL,
+        reason TEXT,
+        at INTEGER NOT NULL
+      )`,
+    ],
+  },
 ];
 
 async function migrate(client: Client) {

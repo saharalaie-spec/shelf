@@ -203,7 +203,7 @@ describe("is it working", () => {
         ],
       }),
     );
-    expect(n.goals).toEqual({
+    expect(n.goals).toMatchObject({
       people: 5,
       // a: b, c, d · b: a, c, owner · c: a, b · d: a · e: nobody
       friends: { none: 1, few: 2, threePlus: 2 },
@@ -281,5 +281,48 @@ describe("signing up through an invite", () => {
     const { goals } = await loadNumbers();
     expect(goals.friends.few).toBeGreaterThanOrEqual(1);
     expect(goals.savedFromFriends).toBe(1);
+  });
+});
+
+describe("coming back, across everyone", () => {
+  it("counts only people who've had the whole window, and who came back in it", () => {
+    const n = computeNumbers(
+      input({
+        users: [user("a", 40), user("b", 40), user("c", 20), user("new", 3)],
+        // a is active on day 8 and day 35 after joining; b on day 2 only; c on day 10.
+        itemEvents: [
+          { userId: "a", at: NOW - 32 * DAY },
+          { userId: "a", at: NOW - 5 * DAY },
+          { userId: "b", at: NOW - 38 * DAY },
+          { userId: "c", at: NOW - 10 * DAY },
+        ],
+      }),
+    );
+    // After a week: a, b and c have had days 7 to 13; a and c came back.
+    expect(n.goals.backAfterWeek).toEqual({ share: 2 / 3, back: 2, of: 3 });
+    // After a month: nobody has had all of days 30 to 59 yet.
+    expect(n.goals.backAfterMonth).toEqual({ share: null, back: 0, of: 0 });
+  });
+});
+
+describe("very disappointed", () => {
+  it("shares the very disappointed among counted answers, and keeps their reasons", () => {
+    const n = computeNumbers(
+      input({
+        users: [user("a", 30), user("b", 30), user("c", 30), user("test", 30, { counted: false })],
+        pmf: [
+          { userId: "a", answer: "very", reason: "Where I keep what friends recommend", at: NOW - DAY },
+          { userId: "b", answer: "somewhat", reason: null, at: NOW - DAY },
+          { userId: "c", answer: "very", reason: null, at: NOW - DAY },
+          { userId: "test", answer: "not", reason: "test", at: NOW },
+        ],
+      }),
+    );
+    expect(n.goals.pmf).toEqual({ very: 2, somewhat: 1, not: 0, share: 2 / 3 });
+    expect(n.pmfReasons).toEqual([{ answer: "very", reason: "Where I keep what friends recommend", at: NOW - DAY }]);
+  });
+
+  it("is empty before anyone answers", () => {
+    expect(computeNumbers(input({ users: [user("a", 30)] })).goals.pmf.share).toBeNull();
   });
 });

@@ -17,8 +17,9 @@ import { FeedbackSheet } from "./FeedbackSheet";
 import { Cover } from "./Cover";
 import { SpotTile } from "./Spot";
 import { MoodCard } from "./MoodCard";
+import { PmfQuestion } from "./PmfQuestion";
 import { AvatarButton, FriendsButton } from "./HeaderButtons";
-import { Avatar, Icon, KIND_ICON, Wordmark } from "./ui";
+import { Avatar, Icon, KIND_ICON, Wordmark, useHydrated } from "./ui";
 
 type Props = {
   /** siteUrl: the address links are shared on (lib/config.ts), when the server knows it. */
@@ -32,10 +33,12 @@ type Props = {
   notices: Notice[];
   /** "Something else" ideas are on. */
   suggest: boolean;
+  /** Time to ask "How would you feel if you could no longer use Trove?" (lib/pmf.ts). */
+  askPmf?: boolean;
 };
 
 /** Where you land after signing in: one card per collection. */
-export function Home({ user, pendingRequests, summaries, today, thanks, notices, suggest }: Props) {
+export function Home({ user, pendingRequests, summaries, today, thanks, notices, suggest, askPmf = false }: Props) {
   const router = useRouter();
   const [capturing, setCapturing] = useState(false);
   const [feedback, setFeedback] = useState(false);
@@ -81,6 +84,7 @@ export function Home({ user, pendingRequests, summaries, today, thanks, notices,
 
       {notices.length > 0 && <NoticesCard notices={notices} />}
       {thanks.length > 0 && <ThanksCard thanks={thanks} />}
+      {askPmf && <PmfCard />}
 
       <button
         onClick={() => setCapturing(true)}
@@ -155,6 +159,43 @@ const NOTICE: Record<Notice["kind"], (name: string) => string> = {
 };
 
 /** Someone you invited joined, or said yes: until you put it away, or look at their trove. */
+const PMF_LATER = "trove:pmf:later";
+const PMF_LATER_MS = 14 * 24 * 60 * 60 * 1000;
+
+/** The one question, once: answered, it's gone for good; "Not now" puts it away for two weeks on this device. */
+function PmfCard() {
+  const hydrated = useHydrated();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return Date.now() - Number(localStorage.getItem(PMF_LATER) ?? 0) < PMF_LATER_MS;
+    } catch {
+      return false;
+    }
+  });
+  if (!hydrated || hidden) return null;
+  const later = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(PMF_LATER, String(Date.now()));
+    } catch {
+      // Private browsing: it may come back next time.
+    }
+  };
+  return (
+    <section className="relative mx-5 mb-5 rounded-3xl bg-surface p-4 pr-12 shadow-book" aria-label="One quick question">
+      <p className="mb-2 text-[13px] font-medium tracking-wide text-muted uppercase">One quick question</p>
+      <PmfQuestion onDone={() => setHidden(true)} />
+      <button
+        onClick={later}
+        aria-label="Not now"
+        className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center rounded-full text-muted active:bg-surface-2"
+      >
+        <Icon name="x" size={17} />
+      </button>
+    </section>
+  );
+}
+
 function NoticesCard({ notices }: { notices: Notice[] }) {
   const [shown, setShown] = useState(notices);
   const put = (id: string) => {

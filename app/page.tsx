@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { fillCovers } from "@/lib/covers";
 import { databaseUrl, iosAppUrl, signInChannels, siteUrl } from "@/lib/config";
 import { listDestinations } from "@/lib/destinations";
+import { shouldAskPmf } from "@/lib/pmf";
 import { refreshSampleFriendFor } from "@/lib/sample-friend";
 import { suggestEnabled } from "@/lib/suggest";
 import { unseenNotices } from "@/lib/notices";
@@ -39,7 +40,10 @@ export default async function HomePage() {
     unseenThanks(user.id),
     unseenNotices(user.id),
   ]);
-  const today = await todayCandidates(user.id, new Map(destinations.map((d) => [d.id, d.name])));
+  const [today, askPmf] = await Promise.all([
+    todayCandidates(user.id, new Map(destinations.map((d) => [d.id, d.name]))),
+    shouldAskPmf(user.id),
+  ]);
   return (
     <Home
       user={{
@@ -58,6 +62,7 @@ export default async function HomePage() {
       thanks={thanks}
       notices={notices}
       suggest={suggestEnabled()}
+      askPmf={askPmf}
     />
   );
 }
