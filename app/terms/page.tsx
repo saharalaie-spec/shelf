@@ -51,9 +51,14 @@ export default function TermsPage() {
       <h2>No guarantees</h2>
       <p>
         Trove is provided as it is, without warranties. We do our best to keep it running and your things safe, but we
-        can&rsquo;t promise it will always be available or free of mistakes, and to the extent the law allows we
-        aren&rsquo;t liable for losses from using it. We may change or end features, and we may suspend accounts that
-        break these terms.
+        can&rsquo;t promise it will always be available or free of mistakes.
+      </p>
+      <p>
+        We aren&rsquo;t responsible for any loss that comes from using Trove, except where the law says we must be (for
+        example, consumer protection laws in the European Union, the United Kingdom and some US states, which
+        don&rsquo;t let a service rule out every kind of responsibility).
+      </p>
+      <p>We may change or end features, and we may suspend accounts that break these terms.
       </p>
 
       <h2>Changes</h2>
