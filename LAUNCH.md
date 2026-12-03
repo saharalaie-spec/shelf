@@ -74,7 +74,8 @@ Pick one or both.
 - [ ] Create a project at console.cloud.google.com.
 - [ ] **Books API** (free): APIs & Services → Library → Books API → Enable. Create an API key (Credentials → Create
   credentials → API key), restrict it to the Books API. Set `GOOGLE_BOOKS_API_KEY`. Makes book search find what Open
-  Library doesn't have.
+  Library doesn't have, above all books in Persian and other languages. Without a key Google allows no searches at
+  all, so today only Open Library is searched.
 - [ ] **Places API (New)** (needs billing turned on; Google gives a monthly free allowance, then charges per search):
   enable it, create a second key restricted to it. Set `GOOGLE_PLACES_API_KEY`. Makes spot search and Go out's ideas
   use Google Maps. Set a budget alert (Billing → Budgets & alerts) so a surprise can't happen.
