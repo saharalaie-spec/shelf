@@ -161,3 +161,20 @@ describe("book search", () => {
     expect((await findBooks({ q: "Piranesi", typing: true }, 5)).map((h) => h.title)).toEqual(["Piranesi"]);
   });
 });
+
+describe("books in Persian (and any script)", () => {
+  it("match their catalog entry", async () => {
+    const { matchShare, sameTitle, titleOverlap, pickMatch } = await import("@/lib/books");
+    const title = "صخره یقین در اقیانوس شک";
+    expect(matchShare(title, "صخره يقين در اقيانوس شك", "")).toBe(1);
+    expect(sameTitle(title, `${title}: رمان`)).toBe(true);
+    expect(sameTitle("بوف کور", "صخره یقین")).toBe(false);
+    expect(titleOverlap(title, title)).toBe(1);
+    const hits = [
+      { key: "gb:1", title: "بوف کور", author: "صادق هدایت", year: null, coverUrl: null, categories: [] },
+      { key: "gb:2", title: "صخره يقين در اقيانوس شك", author: null, year: null, coverUrl: null, categories: [] },
+    ];
+    expect(pickMatch({ title }, hits)?.key).toBe("gb:2");
+    expect(pickMatch({ title: "Война и мир" }, [{ ...hits[0], key: "ol:3", title: "Война и мир" }])?.key).toBe("ol:3");
+  });
+});

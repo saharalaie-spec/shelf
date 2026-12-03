@@ -2,6 +2,7 @@ import { categorizePodcast, categorizeScreen } from "./genres";
 import { rankPodcasts } from "./podcasts";
 import { parseScreenQuery, rankScreen, type ScreenHit, type ScreenOpts } from "./screen";
 import type { Hit } from "./types";
+import { fold } from "./text";
 
 // Small offline catalogs used when BOOKS_PROVIDER=fixture (tests, or working without network).
 // Genres are raw, the way Apple, TMDB and TVmaze name them, so they go through the same mapping.
@@ -80,13 +81,7 @@ const SCREEN: [string, "movie" | "tv", number, string, string[]][] = [
   ["Black Mirror", "tv", 2011, "Channel 4", ["Drama", "Science-Fiction", "Thriller"]],
 ];
 
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ'’]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+const norm = (s: string) => fold(s.replace(/['’]/g, ""));
 const slug = (s: string) => norm(s).replace(/ /g, "-");
 
 const PODCAST_HITS: Hit[] = PODCASTS.map(([title, author, genres]) => ({

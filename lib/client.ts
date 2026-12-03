@@ -66,8 +66,12 @@ export function itemLinks(item: Pick<Hit, "key" | "title" | "author" | "place">,
   }
   if (k.startsWith("ol:/works/")) return [{ label: "More about this book", href: `https://openlibrary.org${k.slice(3)}` }];
   if (k.startsWith("gb:")) return [{ label: "More about this book", href: `https://books.google.com/books?id=${k.slice(3)}` }];
+  // Typed in, or not in a catalog: search the two that know the most books, in every language.
   const search = encodeURIComponent(`${item.title} ${item.author ?? ""}`.trim());
-  return [{ label: "More about this book", href: `https://openlibrary.org/search?q=${search}` }];
+  return [
+    { label: "Goodreads", href: `https://www.goodreads.com/search?q=${search}` },
+    { label: "Google Books", href: `https://www.google.com/search?tbm=bks&q=${search}` },
+  ];
 }
 
 /** "3 days ago", "last week": for dates only the browser should format (locale, clock). */

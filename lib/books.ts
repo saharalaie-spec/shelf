@@ -2,6 +2,7 @@ import "server-only";
 import { categorize } from "./categories";
 import { fixtureSearch } from "./fixture-books";
 import type { Hit, Candidate, MatchResult } from "./types";
+import { fold } from "./text";
 
 const TIMEOUT_MS = 7000;
 const cache = new Map<string, { at: number; hits: Hit[] }>();
@@ -90,14 +91,7 @@ export async function bookCover(title: string, author: string | null): Promise<s
   return null;
 }
 
-const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/^(the|a|an) /, "");
+const plain = (s: string) => fold(s).replace(/^(the|a|an) /, "");
 /** "Sapiens" and "Sapiens: A Brief History of Humankind" are the same book; "Dune" and "Dune Messiah" aren't. */
 export function sameTitle(a: string, b: string) {
   const [x, y] = [plain(a.split(/[:(]/)[0]), plain(b.split(/[:(]/)[0])];
@@ -121,8 +115,8 @@ export function splitTitleAuthor(text: string): Query {
   return { q: text.trim() };
 }
 
-// Little words that don't tell titles apart.
-const SMALL = new Set(["the", "a", "an", "of", "and", "in", "on", "to", "for", "la", "le", "el", "de"]);
+// Little words that don't tell titles apart (English, a few European, and Persian: and, in, of, to, with).
+const SMALL = new Set(["the", "a", "an", "of", "and", "in", "on", "to", "for", "la", "le", "el", "de", "و", "در", "از", "به", "با"]);
 /** A title's own words: before any subtitle (":", " - ", "("), without the little ones. */
 const mainWords = (t: string) => words(t.split(/:|\s[-–—]\s|\(/)[0]).filter((w) => !SMALL.has(w));
 
@@ -215,7 +209,7 @@ async function openLibrary(query: Query, limit: number): Promise<Hit[]> {
   const wanted = query.title ?? query.q ?? "";
   // Typing: the last word may be half done ("take the lea"), so also ask for words starting with it ("lea*"). Whichever
   // answers, the results are ranked together by how well they match.
-  const prefix = query.typing && query.q && /[a-z0-9]{2,}$/i.test(query.q) ? `${query.q}*` : null;
+  const prefix = query.typing && query.q && /[\p{L}\p{N}]{2,}$/u.test(query.q) ? `${query.q}*` : null;
   const [plain, partial] = await Promise.allSettled([
     openLibraryDocs(query, limit),
     prefix ? openLibraryDocs({ q: prefix }, limit) : Promise.resolve([]),

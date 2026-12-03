@@ -1,4 +1,5 @@
 import type { AreaHit } from "./types";
+import { fold } from "./text";
 
 /**
  * Every country, built in, so one can always be found to group spots under, even when the map services are slow or
@@ -22,13 +23,7 @@ const ALSO: Record<string, string[]> = {
   TR: ["Turkey"],
 };
 
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+
 
 let names: { code: string; name: string; also: string[] }[] | null = null;
 function all() {

@@ -1,8 +1,9 @@
 import type { Candidate, Hit, Kind } from "@/lib/types";
 import { googleCid } from "@/lib/parse";
+import { fold } from "@/lib/text";
 
-export const normalize = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** Folded for comparing and for typed keys, in any script (lib/text.ts). */
+export const normalize = fold;
 
 /** Something added exactly as typed, for when the catalog doesn't know it. */
 export function typedHit(kind: Kind, c: Candidate): Hit {

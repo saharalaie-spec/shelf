@@ -6,6 +6,7 @@ import { browseSpots, matchSpots, nearestArea, searchAreas, searchSpots } from "
 import { searchPodcasts } from "./podcasts";
 import { searchScreen, type ScreenOpts } from "./screen";
 import type { Area, AreaHit, Candidate, Hit, Kind, MatchResult } from "./types";
+import { fold } from "./text";
 
 /** BOOKS_PROVIDER=fixture predates podcasts and movies; it now means "offline catalogs" for every collection. */
 const offline = () => process.env.BOOKS_PROVIDER === "fixture";
@@ -90,11 +91,7 @@ export async function matchCandidates(kind: Kind, items: Candidate[], area?: Are
   });
 }
 
-const squash = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[^a-z0-9]+/g, "");
+const squash = (s: string) => fold(s).replace(/ /g, "");
 const mentions = (hit: Hit, title: string) => squash(hit.title).includes(squash(title));
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {

@@ -1,6 +1,7 @@
 import "server-only";
 import { categorizePodcast } from "./genres";
 import type { Hit } from "./types";
+import { fold } from "./text";
 
 const TIMEOUT_MS = 7000;
 const cache = new Map<string, { at: number; hits: Hit[] }>();
@@ -59,14 +60,7 @@ function artwork(p: ITunesPodcast) {
 }
 
 const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f'’]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/^(the|a|an) /, "");
+  fold(s.replace(/['’]/g, "").replace(/&/g, " and ")).replace(/^(the|a|an) /, "");
 
 /** Exact title matches first, then titles starting with the query, then the source's order. Drops duplicate keys. */
 export function rankPodcasts(hits: Hit[], text: string): Hit[] {

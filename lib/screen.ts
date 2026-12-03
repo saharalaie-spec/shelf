@@ -1,6 +1,7 @@
 import "server-only";
 import { categorizeScreen } from "./genres";
 import type { Hit } from "./types";
+import { fold } from "./text";
 
 const TIMEOUT_MS = 7000;
 const cache = new Map<string, { at: number; hits: Hit[] }>();
@@ -76,14 +77,7 @@ export function parseScreenQuery(text: string, opts: ScreenOpts = {}): ScreenQue
 }
 
 const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ'’]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/^(the|a|an) /, "");
+  fold(s.replace(/['’]/g, "").replace(/&/g, " and ")).replace(/^(the|a|an) /, "");
 
 const EXACT = 30;
 const PREFIX = 12;

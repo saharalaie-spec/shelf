@@ -1,6 +1,7 @@
 import "server-only";
 import data from "./data/cities.json";
 import type { AreaHit } from "./types";
+import { fold } from "./text";
 
 /**
  * The world's cities and towns of 15,000 people or more, built in, so a city can be found the moment it's typed even
@@ -12,13 +13,7 @@ import type { AreaHit } from "./types";
 type Row = [string, string, number, number, number, string?];
 const ROWS = data as Row[];
 
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+
 
 let index: { row: Row; names: string[] }[] | null = null;
 const all = () => (index ??= ROWS.map((row) => ({ row, names: [fold(row[0]), ...(row[5] ? [fold(row[5])] : [])] })));

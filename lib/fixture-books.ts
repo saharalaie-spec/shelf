@@ -1,5 +1,6 @@
 import { categorize } from "./categories";
 import type { Hit } from "./types";
+import { fold } from "./text";
 
 // A small offline catalog used when BOOKS_PROVIDER=fixture (tests, or working without network).
 // [title, author, year, isbn13, subjects]
@@ -70,8 +71,7 @@ const BOOKS: (Hit & { isbn: string })[] = RAW.map(([title, author, year, isbn, s
   categories: categorize(subjects),
 }));
 
-const norm = (s: string) =>
-  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ");
+const norm = (s: string) => fold(s);
 
 export function fixtureSearch(
   query: { q?: string; title?: string; author?: string; isbn?: string },
