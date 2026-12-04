@@ -36,13 +36,41 @@ export async function findBooks(query: Query, limit = 8): Promise<Hit[]> {
   return cached(key, async () => {
     if (process.env.BOOKS_PROVIDER === "fixture") return fixtureSearch(query, limit);
     if (query.typing && query.q) return asTheyType(query.q, limit);
-    try {
-      return await openLibrary(query, limit);
-    } catch (err) {
-      console.warn("Open Library failed, trying Google Books:", (err as Error).message);
-      return googleBooks(query, limit);
+    if (query.isbn) {
+      try {
+        return await openLibrary(query, limit);
+      } catch (err) {
+        console.warn("Open Library failed, trying Google Books:", (err as Error).message);
+        return googleBooks(query, limit);
+      }
     }
+    // A title (and author) or free text: Google Books too when Open Library has nothing that matches it.
+    return bothCatalogs(query, limit);
   });
+}
+
+/**
+ * Open Library, and Google Books when Open Library has no book with this title (it's thin on newer books and on many
+ * languages): both lists together, Open Library's first. Throws only if both failed.
+ */
+async function bothCatalogs(query: Query, limit: number): Promise<Hit[]> {
+  let failed: unknown = null;
+  const ol = await openLibrary(query, limit).catch((err) => {
+    failed = err;
+    return [] as Hit[];
+  });
+  const wanted = query.title ?? query.q ?? "";
+  if (ol.some((h) => titleOverlap(wanted, h.title) >= 0.6 || matchShare(wanted, h.title, h.author) === 1)) return ol;
+  const gb = await googleBooks(query, limit).catch((err) => {
+    console.warn("Google Books failed:", (err as Error).message);
+    return [] as Hit[];
+  });
+  if (!ol.length && !gb.length && failed) throw failed;
+  const seen = new Set<string>();
+  const id = (h: Hit) => `${plain(h.title.split(/[:(]/)[0])}|${plain(h.author?.split(",")[0] ?? "").split(" ").pop()}`;
+  return [...gb.filter((h) => titleOverlap(wanted, h.title) >= 0.6), ...ol, ...gb]
+    .filter((h) => !seen.has(id(h)) && seen.add(id(h)))
+    .slice(0, limit);
 }
 
 /**
@@ -108,6 +136,9 @@ export async function searchText(text: string, limit = 8, { typing = false } = {
   return hits.length ? hits : findBooks({ q: text.trim(), typing }, limit);
 }
 
+/** Whether text is written in Latin letters (English, Spanish, "Ṣādiq Hidāyat"), as opposed to Persian, Russian… */
+const latin = (s: string) => !/[^\p{Script=Latin}\p{N}\p{P}\p{Z}\p{M}\p{S}]/u.test(s);
+
 /** "Meditations by Marcus Aurelius" → { title, author }; anything else is a free-text query. */
 export function splitTitleAuthor(text: string): Query {
   const m = text.match(/^(.+?)\s+(?:by|—|–|-)\s+(.+)$/i);
@@ -138,7 +169,10 @@ export function pickMatch(input: { title: string; author?: string }, hits: Hit[]
   for (const h of hits) {
     const title = titleOverlap(input.title, h.title);
     if (title < 0.6) continue;
-    const author = input.author ? Math.max(matchShare(input.author, h.author ?? ""), matchShare(h.author ?? "", input.author)) : null;
+    // An author written in another script ("صادق هدایت" and "Ṣādiq Hidāyat") can't be compared letter by letter: the
+    // title decides.
+    const comparable = input.author && h.author && latin(input.author) === latin(h.author);
+    const author = comparable ? Math.max(matchShare(input.author!, h.author!), matchShare(h.author!, input.author!)) : null;
     // A clear title match with a different author is another book of the same name.
     if (author !== null && h.author && author === 0) continue;
     const score = title + (author ?? 0) * 0.5;

@@ -29,9 +29,11 @@ export async function searchScreen(text: string, limit = 8, opts: ScreenOpts = {
   // Results from a degraded search (a source down) aren't cached, so they don't stick for an hour.
   let complete = true;
   let lists: ScreenHit[][] | null = null;
+  // A source that answers with nothing passes to the next too: each knows titles the others don't.
   if (tmdbKey) {
     try {
-      lists = [await tmdbSearch(query.title, tmdbKey)];
+      const found = await tmdbSearch(query.title, tmdbKey);
+      if (found.length) lists = [found];
     } catch (err) {
       console.warn("TMDB failed, trying IMDb:", (err as Error).message);
       complete = false;
@@ -39,7 +41,8 @@ export async function searchScreen(text: string, limit = 8, opts: ScreenOpts = {
   }
   if (!lists) {
     try {
-      lists = [await imdbSearch(query.title)];
+      const found = await imdbSearch(query.title);
+      if (found.length) lists = [found];
     } catch (err) {
       console.warn("IMDb failed, trying iTunes and TVmaze:", (err as Error).message);
       complete = false;
@@ -247,7 +250,8 @@ export async function imdbSearch(text: string): Promise<ScreenHit[]> {
   if (!Array.isArray(data.d)) throw new Error("IMDb sent something unexpected");
   return data.d.flatMap((t): ScreenHit[] => {
     const format = t.qid ? IMDB_FORMAT[t.qid] : undefined;
-    if (!format || !t.id?.startsWith("tt") || !t.l) return [];
+    // "Untitled La casa de papel Sequel": announced, not yet a title.
+    if (!format || !t.id?.startsWith("tt") || !t.l || /^untitled\b/i.test(t.l)) return [];
     return [
       {
         key: `imdb:${format}:${t.id}`,

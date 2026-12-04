@@ -78,10 +78,11 @@ describe("book search", () => {
     expect(asked.sort()).toEqual(["Take the lea", "Take the lea*"]);
     expect(hits.map((h) => h.title)).toEqual(["Take the Lead", "Take the Leader's Path", "Bible"]);
 
-    // Matching an import's titles asks once per book: no extra half-word search.
+    // Matching an import's titles makes no half-word search (Google Books is asked too, as Open Library had no match).
     asked.length = 0;
     await findBooks({ q: "Take the lead" }, 5);
-    expect(asked).toEqual(["Take the lead"]);
+    expect(asked).not.toContain("Take the lead*");
+    expect(asked[0]).toBe("Take the lead");
   });
 
   it("asks Google Books too when nothing on Open Library matches all you typed, like the author", async () => {
@@ -176,5 +177,14 @@ describe("books in Persian (and any script)", () => {
     ];
     expect(pickMatch({ title }, hits)?.key).toBe("gb:2");
     expect(pickMatch({ title: "Война и мир" }, [{ ...hits[0], key: "ol:3", title: "Война и мир" }])?.key).toBe("ol:3");
+  });
+});
+
+describe("authors in another script", () => {
+  it("don't make the same book look like another one", () => {
+    const hit = { key: "ol:/works/1", title: "بوف کور", author: "Ṣādiq Hidāyat", year: 1962, coverUrl: null, categories: [] };
+    expect(pickMatch({ title: "بوف کور", author: "صادق هدایت" }, [hit])?.key).toBe("ol:/works/1");
+    // Both in Latin letters and different: still another book.
+    expect(pickMatch({ title: "Circe", author: "Madeline Miller" }, [{ ...hit, title: "Circe", author: "Somebody Else" }])).toBeNull();
   });
 });

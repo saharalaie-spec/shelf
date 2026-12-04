@@ -92,7 +92,9 @@ Pick one or both.
 
 ## 5. Free extras
 
-- [ ] `TMDB_API_KEY` from themoviedb.org (free): better movie & TV search and posters.
+- [ ] `TMDB_API_KEY` from themoviedb.org (free): better movie & TV search and posters, and the only source that finds
+  films by their Persian (or other non-Latin) titles. Without it, Film & TV relies on IMDb's search box, which has no
+  official API and could be blocked at any time.
 - [ ] `FEEDBACK_EMAIL`: to get feedback by email as well as on `/feedback`.
 
 ## 6. Already set, double-check

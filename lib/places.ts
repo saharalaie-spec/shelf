@@ -3,6 +3,7 @@ import { categorizeSpot, placeCategory, type PlaceCategory } from "./place-categ
 import { matchCities } from "./cities";
 import { matchCountries } from "./countries";
 import type { Area, AreaHit, BBox, Candidate, Hit, MatchResult, PlaceInfo } from "./types";
+import { fold } from "./text";
 
 // The map: Photon (photon.komoot.io, OpenStreetMap data, free, no key, built for search-as-you-type) for
 // destinations and spots. With GOOGLE_PLACES_API_KEY set, spots come from Google Places (New) Text Search
@@ -748,15 +749,8 @@ function googleAreaLine(title: string, short: string | undefined, formatted: str
 
 // ---------- Shared ----------
 
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ'’]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ") // Keeps other scripts ("明治神宮") searchable.
-    .trim()
-    .replace(/^(the|a|an) /, "");
+// Any script ("明治神宮", "کافه"), with Persian and Arabic spellings made one (lib/text.ts).
+const norm = (s: string) => fold(s.replace(/['’]/g, "").replace(/&/g, " and ")).replace(/^(the|a|an) /, "");
 
 /**
  * A country's bounds are coarse (Spain's box holds all of Portugal), so a country keeps only spots in it.

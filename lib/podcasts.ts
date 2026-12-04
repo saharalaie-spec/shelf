@@ -51,7 +51,20 @@ export async function itunesPodcasts(term: string, limit: number): Promise<Hit[]
       coverUrl: artwork(p),
       categories: categorizePodcast([p.primaryGenreName ?? "", ...(p.genres ?? [])].filter(Boolean)),
     }));
-  return rankPodcasts(hits, term).slice(0, limit);
+  return rankPodcasts(hits, term)
+    .filter((h) => related(h, term))
+    .slice(0, limit);
+}
+
+/**
+ * Whether a show has anything to do with the search: a word of it in the title or host (or a word starting with one
+ * of the search's longer words). Apple answers a misspelling ("hardcore histroy") with unrelated shows; better to show
+ * none, so "Add as typed" is offered.
+ */
+export function related(h: Hit, term: string) {
+  const want = norm(term).split(" ").filter((w) => w.length > 1);
+  const have = norm(`${h.title} ${h.author ?? ""}`).split(" ");
+  return !want.length || want.some((w) => have.some((x) => x === w || (w.length >= 3 && x.startsWith(w))));
 }
 
 function artwork(p: ITunesPodcast) {
