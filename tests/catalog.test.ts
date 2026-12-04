@@ -308,7 +308,7 @@ describe("live sources", () => {
     const calls = stubFetch({ itunesPodcast: ITUNES_PODCASTS });
     const hits = await searchCatalog("podcast", "Huberman Lab");
     expect(calls.map((c) => c.url.href)).toEqual([
-      "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=16&term=Huberman+Lab",
+      "https://itunes.apple.com/search?media=podcast&entity=podcast&country=US&limit=16&term=Huberman+Lab",
     ]);
     expect(titles(hits)).toEqual(["Huberman Lab", "Huberman Lab Clips", "Andrew Huberman Fan Talk"]);
     expect(hits[0]).toEqual({
@@ -348,7 +348,7 @@ describe("live sources", () => {
     const hits = await searchCatalog("screen", "dune");
     expect(calls.map((c) => c.url.href).sort()).toEqual([
       "https://api.tvmaze.com/search/shows?q=dune",
-      "https://itunes.apple.com/search?media=movie&entity=movie&limit=16&term=dune",
+      "https://itunes.apple.com/search?media=movie&entity=movie&country=US&limit=16&term=dune",
       "https://v3.sg.media-imdb.com/suggestion/x/dune.json?includeVideos=0",
     ]);
     expect(hits.map((h) => h.key)).toEqual([
@@ -423,7 +423,7 @@ describe("live sources", () => {
     expect(calls).toHaveLength(1);
     const { url, headers } = calls[0];
     expect(url.origin + url.pathname).toBe("https://api.themoviedb.org/3/search/multi");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ query: "dune", include_adult: "false", api_key: "v3key123" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ query: "dune", include_adult: "false", api_key: "v3key123", language: "en-US", region: "US" });
     expect(headers.get("Authorization")).toBeNull();
 
     expect(hits.map((h) => h.key)).toEqual(["tmdb:movie:438631", "tmdb:movie:693134", "tmdb:tv:90228", "tmdb:movie:1001"]);

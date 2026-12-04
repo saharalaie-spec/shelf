@@ -383,7 +383,7 @@ type Body = unknown | ((url: URL) => unknown);
 type Call = { url: URL; method: string; headers: Headers; body: unknown };
 
 /** A canned body per source; a number is an HTTP error status, an Error a network failure. */
-function stubFetch(routes: { photon?: Body; google?: Body }) {
+function stubFetch(routes: { photon?: Body; google?: Body; nominatim?: Body }) {
   const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
@@ -391,7 +391,14 @@ function stubFetch(routes: { photon?: Body; google?: Body }) {
       const url = new URL(input instanceof Request ? input.url : String(input));
       const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
       calls.push({ url, method: init?.method ?? "GET", headers: new Headers(init?.headers), body });
-      const route = url.hostname === "photon.komoot.io" ? routes.photon : url.hostname === "places.googleapis.com" ? routes.google : undefined;
+      const route =
+        url.hostname === "photon.komoot.io"
+          ? routes.photon
+          : url.hostname === "places.googleapis.com"
+            ? routes.google
+            : url.hostname === "nominatim.openstreetmap.org"
+              ? routes.nominatim
+              : undefined;
       const res = typeof route === "function" ? route(url) : route;
       if (res === undefined) throw new Error(`Unexpected fetch: ${url}`);
       if (res instanceof Error) throw res;
@@ -511,11 +518,12 @@ describe("live sources", () => {
     expect(hits[0]).toMatchObject({ author: "La Malva-rosa", categories: ["Beaches & Nature"], place: { type: "Beach" } });
   });
 
-  it("throws when Photon is down, and matching turns that into match: null", async () => {
-    stubFetch({ photon: 503 });
+  it("throws when Photon and OpenStreetMap's own search are both down, and matching turns that into match: null", async () => {
+    stubFetch({ photon: 503, nominatim: 503 });
     // Cities and countries try OpenStreetMap's own search too before giving up.
     await expect(searchAreas("nowhere at all")).rejects.toThrow(/couldn't be reached/);
-    await expect(searchSpots("nothing works", VALENCIA)).rejects.toThrow(/Photon 503/);
+    // Spots too: Photon first, then Nominatim.
+    await expect(searchSpots("nothing works", VALENCIA)).rejects.toThrow(/Nominatim 503/);
     const [result] = await matchCandidates("place", [{ title: "Still nothing" }], VALENCIA);
     expect(result).toEqual({ input: { title: "Still nothing" }, match: null, alternatives: [] });
   });
@@ -536,6 +544,7 @@ describe("live sources", () => {
       textQuery: "horchata",
       maxResultCount: 8,
       languageCode: "en",
+      regionCode: "US",
       locationRestriction: {
         rectangle: { low: { latitude: 39.2784496, longitude: -0.4325512 }, high: { latitude: 39.5666828, longitude: -0.272574 } },
       },
@@ -581,18 +590,20 @@ describe("live sources", () => {
       textQuery: "ramen",
       maxResultCount: 8,
       languageCode: "en",
+      regionCode: "US",
       locationBias: { circle: { center: { latitude: 35.68, longitude: 139.76 }, radius: 20000 } },
     });
     calls = stubFetch({ google: {} });
     await searchSpots("ramen", { name: "Shinjuku", country: null, lat: null, lon: null, bbox: null });
-    expect(calls[0].body).toEqual({ textQuery: "ramen Shinjuku", maxResultCount: 8, languageCode: "en" });
+    expect(calls[0].body).toEqual({ textQuery: "ramen Shinjuku", maxResultCount: 8, languageCode: "en", regionCode: "US" });
   });
 
   it("falls back to Photon when Google fails, without caching the fallback", async () => {
     vi.stubEnv("GOOGLE_PLACES_API_KEY", "test-google-key-123");
     let calls = stubFetch({ google: 403, photon: PHOTON_MERCADO });
     const hits = await searchSpots("mercado colon", VALENCIA);
-    expect(calls.map((c) => c.url.hostname)).toEqual(["places.googleapis.com", "photon.komoot.io"]);
+    // Photon twice: the city, then around it (no spot is named exactly "mercado colon").
+    expect(calls.map((c) => c.url.hostname)).toEqual(["places.googleapis.com", "photon.komoot.io", "photon.komoot.io"]);
     expect(hits.length).toBeGreaterThan(0);
     expect(hits.every((h) => h.key.startsWith("osm:"))).toBe(true);
     expect(calls[1].url.href).not.toContain("test-google-key-123");

@@ -24,6 +24,13 @@ export const possessive = (name: string) => (/s$/i.test(name) ? `${name}’` : `
 export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 /** Where to learn more about an item, or listen or watch: its catalog page plus a useful next stop. */
+/** Some of the countries JustWatch covers; the phone's own region when it's one of them, else the US. */
+const JUSTWATCH = new Set(["us", "ca", "gb", "ie", "au", "nz", "de", "at", "ch", "fr", "be", "nl", "es", "pt", "it", "se", "no", "dk", "fi", "pl", "br", "mx", "ar", "in", "jp", "kr", "tr", "ae", "za"]);
+function watchCountry() {
+  const region = typeof navigator === "undefined" ? null : navigator.language?.split("-")[1]?.toLowerCase();
+  return region && JUSTWATCH.has(region) ? (region === "gb" ? "uk" : region) : "us";
+}
+
 export function itemLinks(item: Pick<Hit, "key" | "title" | "author" | "place">, kind: Kind): { label: string; href: string }[] {
   const q = encodeURIComponent(item.title);
   const k = item.key;
@@ -60,7 +67,7 @@ export function itemLinks(item: Pick<Hit, "key" | "title" | "author" | "place">,
             ? `https://www.tvmaze.com/shows/${id}`
             : `https://www.themoviedb.org/search?query=${q}`;
     return [
-      { label: "Where to watch", href: `https://www.justwatch.com/us/search?q=${q}` },
+      { label: "Where to watch", href: `https://www.justwatch.com/${watchCountry()}/search?q=${q}` },
       { label: "More about it", href: page },
     ];
   }

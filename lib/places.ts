@@ -4,6 +4,7 @@ import { matchCities } from "./cities";
 import { matchCountries } from "./countries";
 import type { Area, AreaHit, BBox, Candidate, Hit, MatchResult, PlaceInfo } from "./types";
 import { fold } from "./text";
+import { catalogLocale, photonLanguage } from "./locale";
 
 // The map: Photon (photon.komoot.io, OpenStreetMap data, free, no key, built for search-as-you-type) for
 // destinations and spots. With GOOGLE_PLACES_API_KEY set, spots come from Google Places (New) Text Search
@@ -23,8 +24,9 @@ const PHOTON_REVERSE = "https://photon.komoot.io/reverse";
 const GOOGLE_SEARCH = "https://places.googleapis.com/v1/places:searchText";
 const GOOGLE_FIELDS =
   "places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.primaryType,places.primaryTypeDisplayName,places.types";
-/** English names where the map has them ("Spain", "Lisbon"); local names otherwise. */
-const LANG = "en";
+/** Names in Trove's language where the map has them ("Spain", "Lisbon"); local names otherwise (lib/locale.ts). */
+const LANG = catalogLocale().language;
+const PHOTON_LANG = photonLanguage(LANG);
 
 const cache = new Map<string, { at: number; value: unknown }>();
 const CACHE_TTL_MS = 60 * 60 * 1000;
@@ -142,7 +144,7 @@ export async function nominatimAreas(text: string, limit: number): Promise<AreaH
 }
 
 export async function photonAreas(text: string, limit: number): Promise<AreaHit[]> {
-  const params = new URLSearchParams({ q: text, limit: String(fetchLimit(limit, 2)), lang: LANG });
+  const params = new URLSearchParams({ q: text, limit: String(fetchLimit(limit, 2)), lang: PHOTON_LANG });
   // Photon ORs include filters: anything tagged place=* (city, town, island, state, country…), or an
   // administrative boundary that has no place tag of its own (many municipalities and regions).
   params.append("osm_tag", "place");
@@ -326,7 +328,12 @@ export async function searchSpots(text: string, area: Area, limit = 8): Promise<
   return cached(key, () =>
     spotSource(
       (apiKey) => googleSpots(located(area) ? term : `${term} ${area.name}`, area, limit, apiKey),
-      () => photonSpots(term, area, limit),
+      // Photon is a free, shared service and has bad moments: then OpenStreetMap's own search, the same map.
+      () =>
+        photonSpots(term, area, limit).catch((err) => {
+          console.warn("Photon failed, trying Nominatim:", (err as Error).message);
+          return nominatimSpots(term, area, limit);
+        }),
     ),
   );
 }
@@ -359,7 +366,7 @@ const fetchLimit = (limit: number, factor: number) => Math.min(Math.max(limit * 
 
 /** Inside the area's bbox when it has one, else biased toward its position when it has that. */
 function photonParams(q: string, area: Area, limit: number) {
-  const params = new URLSearchParams({ q, limit: String(limit), lang: LANG });
+  const params = new URLSearchParams({ q, limit: String(limit), lang: PHOTON_LANG });
   if (area.bbox) params.set("bbox", area.bbox.join(","));
   else if (hasPoint(area)) {
     params.set("lat", String(area.lat));
@@ -372,16 +379,108 @@ function photonParams(q: string, area: Area, limit: number) {
 export async function photonSpots(text: string, area: Area, limit: number): Promise<Hit[]> {
   // An area the map doesn't know ("Costa Brava", typed by hand) can only scope the search by its name.
   const params = photonParams(located(area) ? text : `${text} ${area.name}`, area, fetchLimit(limit, 3));
-  // Destinations aren't spots. Streets are dropped below, after keeping pedestrian ones ("La Rambla").
+  noAreas(params);
+  const features = keepCountry(await photon(params), (f) => f.properties?.country, area, true);
+  let hits = features.flatMap((f) => photonSpot(f, area) ?? []);
+  // Nothing with exactly that name inside the city's limits: look around it too ("Red Rocks" from Denver is in
+  // Morrison), up to a day trip away.
+  const center = middle(area);
+  if (area.bbox && center && !hits.some((h) => norm(h.title) === norm(text))) {
+    const near = new URLSearchParams({ q: text, limit: String(fetchLimit(limit, 2)), lang: PHOTON_LANG, lat: String(center.lat), lon: String(center.lon), zoom: "10" });
+    noAreas(near);
+    const more = await photon(near, { retry: false }).catch(() => [] as PhotonFeature[]);
+    // That search weighs how well known a spot is against how far: its order leads ("Red Rocks Amphitheatre" before
+    // "Red Rocks Self Storage"); the city's own results fill in after.
+    hits = [
+      ...keepCountry(more, (f) => f.properties?.country, area, true)
+        .flatMap((f) => photonSpot(f, area) ?? [])
+        .filter((h) => h.place && km(center, h.place) <= NEARBY_KM),
+      ...hits,
+    ];
+  }
+  return rankSpots(hits, text, limit);
+}
+
+/** How far beyond a city's limits a spot can be and still count as "in" it: a day trip's drive. */
+const NEARBY_KM = 60;
+
+/** Destinations aren't spots. Streets are dropped later, after keeping pedestrian ones ("La Rambla"). */
+function noAreas(params: URLSearchParams) {
   params.append("osm_tag", "!place");
   params.append("osm_tag", "!boundary:administrative");
-  const features = keepCountry(await photon(params), (f) => f.properties?.country, area, true);
+}
+
+/** An area's position, or the middle of its bounds. */
+function middle(area: Area): { lat: number; lon: number } | null {
+  if (hasPoint(area)) return { lat: area.lat, lon: area.lon };
+  if (area.bbox) return { lat: (area.bbox[1] + area.bbox[3]) / 2, lon: (area.bbox[0] + area.bbox[2]) / 2 };
+  return null;
+}
+
+/** Kilometres between two points, near enough. */
+function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+  const rad = Math.PI / 180;
+  const x = (b.lon - a.lon) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
+  const y = (b.lat - a.lat) * rad;
+  return Math.sqrt(x * x + y * y) * 6371;
+}
+
+/** Spots from OpenStreetMap's own search, for when Photon is down: inside the area's bounds, or near its position. */
+export async function nominatimSpots(text: string, area: Area, limit: number): Promise<Hit[]> {
+  const params = new URLSearchParams({
+    q: located(area) ? text : `${text} ${area.name}`,
+    format: "jsonv2",
+    addressdetails: "1",
+    limit: String(fetchLimit(limit, 2)),
+    "accept-language": LANG,
+  });
+  const center = middle(area);
+  if (area.bbox) {
+    const [west, south, east, north] = area.bbox;
+    params.set("viewbox", [west, north, east, south].join(","));
+    params.set("bounded", "1");
+  } else if (center) {
+    params.set("viewbox", [center.lon - 0.3, center.lat + 0.3, center.lon + 0.3, center.lat - 0.3].join(","));
+  }
+  const res = await fetch(`${NOMINATIM}?${params}`, { headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`Nominatim ${res.status}`);
+  const rows = (await res.json()) as NominatimSpot[];
+  // Shaped like Photon's answer, so both make spots the same way.
+  const features: PhotonFeature[] = (Array.isArray(rows) ? rows : []).map((r) => ({
+    geometry: { coordinates: [Number(r.lon), Number(r.lat)] },
+    properties: {
+      osm_type: r.osm_type?.[0]?.toUpperCase(),
+      osm_id: r.osm_id,
+      osm_key: r.category,
+      osm_value: r.type,
+      name: r.name || undefined,
+      housenumber: r.address?.house_number,
+      street: r.address?.road ?? r.address?.pedestrian,
+      locality: r.address?.neighbourhood ?? r.address?.quarter,
+      district: r.address?.suburb ?? r.address?.city_district,
+      city: r.address?.city ?? r.address?.town ?? r.address?.village,
+      county: r.address?.county,
+      state: r.address?.state,
+      country: r.address?.country,
+    },
+  }));
   return rankSpots(
-    features.flatMap((f) => photonSpot(f, area) ?? []),
+    keepCountry(features, (f) => f.properties?.country, area, true).flatMap((f) => photonSpot(f, area) ?? []),
     text,
     limit,
   );
 }
+
+type NominatimSpot = {
+  osm_type?: string;
+  osm_id?: number;
+  category?: string;
+  type?: string;
+  name?: string;
+  lat?: string;
+  lon?: string;
+  address?: Record<string, string | undefined>;
+};
 
 /**
  * Photon has no "everything in this box" endpoint: every search needs a `q`. So browsing searches for the
@@ -636,7 +735,12 @@ export async function googleSpots(textQuery: string, area: Area, limit: number, 
 }
 
 async function googlePlaces(textQuery: string, area: Area, limit: number, apiKey: string, fields = GOOGLE_FIELDS): Promise<GooglePlace[]> {
-  const body: Record<string, unknown> = { textQuery, maxResultCount: Math.min(Math.max(limit, 1), 20), languageCode: LANG };
+  const body: Record<string, unknown> = {
+    textQuery,
+    maxResultCount: Math.min(Math.max(limit, 1), 20),
+    languageCode: LANG,
+    regionCode: catalogLocale().country,
+  };
   if (area.bbox) {
     const [west, south, east, north] = area.bbox;
     body.locationRestriction = {

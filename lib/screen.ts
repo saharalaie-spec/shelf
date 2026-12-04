@@ -2,6 +2,7 @@ import "server-only";
 import { categorizeScreen } from "./genres";
 import type { Hit } from "./types";
 import { fold } from "./text";
+import { catalogLocale } from "./locale";
 
 const TIMEOUT_MS = 7000;
 const cache = new Map<string, { at: number; hits: Hit[] }>();
@@ -70,7 +71,9 @@ export async function searchScreen(text: string, limit = 8, opts: ScreenOpts = {
 
 /** "Dune 2021" or "Dune (2021)" → title "Dune", year 2021. An explicit opts.year wins. */
 export function parseScreenQuery(text: string, opts: ScreenOpts = {}): ScreenQuery {
-  const full = text.trim();
+  // "The Office US", "Queer as Folk (UK)": which version, not part of the title. Searched without it; the remake people
+  // mean is usually the best known one, which ranks first anyway.
+  const full = text.trim().replace(/^(.+?)\s+\(?(?:us|usa|uk|american|british)\)?$/i, "$1");
   const m = full.match(/^(.+?)[\s,(–—-]+((?:18[89]|19\d|20\d)\d)\)?$/);
   const year = m ? Number(m[2]) : 0;
   if (m && year <= new Date().getFullYear() + 3) {
@@ -181,7 +184,9 @@ type TMDBResult = {
 };
 
 export async function tmdbSearch(text: string, apiKey: string): Promise<ScreenHit[]> {
-  const params = new URLSearchParams({ query: text, include_adult: "false" });
+  // Titles and release years as the country knows them ("en-US"); searching matches every language's titles anyway.
+  const { country, language } = catalogLocale();
+  const params = new URLSearchParams({ query: text, include_adult: "false", language: `${language}-${country}`, region: country });
   const headers: Record<string, string> = { Accept: "application/json" };
   // v4 read-access tokens are JWTs; anything else is a v3 key.
   if (apiKey.startsWith("eyJ")) headers.Authorization = `Bearer ${apiKey}`;
@@ -283,6 +288,7 @@ export async function itunesMovies(text: string, limit: number): Promise<ScreenH
   const params = new URLSearchParams({
     media: "movie",
     entity: "movie",
+    country: catalogLocale().country,
     limit: String(Math.min(Math.max(limit * 2, 10), 50)),
     term: text,
   });

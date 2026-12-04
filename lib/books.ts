@@ -68,7 +68,8 @@ async function bothCatalogs(query: Query, limit: number): Promise<Hit[]> {
   if (!ol.length && !gb.length && failed) throw failed;
   const seen = new Set<string>();
   const id = (h: Hit) => `${plain(h.title.split(/[:(]/)[0])}|${plain(h.author?.split(",")[0] ?? "").split(" ").pop()}`;
-  return [...gb.filter((h) => titleOverlap(wanted, h.title) >= 0.6), ...ol, ...gb]
+  const first = (h: Hit) => titleOverlap(wanted, h.title) >= 0.6 && !aboutAnother(h.title, wanted);
+  return [...gb.filter(first), ...ol, ...gb]
     .filter((h) => !seen.has(id(h)) && seen.add(id(h)))
     .slice(0, limit);
 }
@@ -96,7 +97,7 @@ async function asTheyType(q: string, limit: number): Promise<Hit[]> {
   const both = [...ol, ...gb].filter((h) => !seen.has(id(h)) && seen.add(id(h)));
   // Best match first; ties keep their place (Open Library's ranking, then Google's).
   return both
-    .map((h, i) => ({ h, i, s: share(h) }))
+    .map((h, i) => ({ h, i, s: share(h) - (aboutAnother(h.title, q) ? 0.5 : 0) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .slice(0, limit)
     .map(({ h }) => h);
@@ -134,6 +135,17 @@ export async function searchText(text: string, limit = 8, { typing = false } = {
   if (split.q !== undefined) return findBooks({ ...split, typing }, limit);
   const hits = await findBooks(split, limit);
   return hits.length ? hits : findBooks({ q: text.trim(), typing }, limit);
+}
+
+/**
+ * A book about another book: "Summary of Atomic Habits", "Educated: Study Guide", "Becoming Quotes Coloring Book".
+ * They name the famous book, so they match it well; they go after the real one unless that's what was typed.
+ */
+const DERIVED = ["summary", "summaries", "study guide", "workbook", "analysis", "journal", "coloring book", "quotes", "sparknotes", "cliffsnotes", "trivia", "box set", "collection set", "books collection"];
+export function aboutAnother(title: string, typed: string) {
+  const t = ` ${plain(title)} `;
+  const q = ` ${plain(typed)} `;
+  return DERIVED.some((w) => t.includes(` ${w} `) && !q.includes(` ${w} `));
 }
 
 /** Whether text is written in Latin letters (English, Spanish, "Ṣādiq Hidāyat"), as opposed to Persian, Russian… */
@@ -320,8 +332,13 @@ function rank(d: OLDoc, index: number, wanted: string) {
   const title = plain(d.title);
   const typed = plain(wanted);
   let score = matchShare(wanted, d.title, d.author_name?.join(" ") ?? null) * 10;
+  if (aboutAnother(d.title, wanted)) score -= 8;
   if (typed && title === typed) score += 3;
   if (typed && title.startsWith(typed)) score += 4;
+  // "becoming michelle obama": the title, then its author's name, is as exact as it gets.
+  const rest = typed.startsWith(`${title} `) ? typed.slice(title.length).trim() : "";
+  const by = words(d.author_name?.join(" ") ?? "");
+  if (title && rest && words(rest).every((w) => by.includes(w))) score += 7;
   score += Math.min(Math.log2((d.edition_count ?? 1) + 1), 10) * 0.4;
   if (d.cover_i) score += 0.5;
   return score - index * 0.3;

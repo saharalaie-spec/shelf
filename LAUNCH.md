@@ -97,6 +97,14 @@ Pick one or both.
   official API and could be blocked at any time.
 - [ ] `FEEDBACK_EMAIL`: to get feedback by email as well as on `/feedback`.
 
+## Other countries and languages (later)
+
+Search works in any language already: Persian, Russian, Japanese titles and places are found and matched. What's set
+for the US is which edition of each catalog answers: Apple's podcast and film store, TMDB's titles and release
+years, and the language map names come back in. To set Trove up for another country, set `TROVE_COUNTRY` (two
+letters, like `CA` or `GB`) and `TROVE_LANGUAGE` (like `en` or `fr`) in Vercel; nothing else changes (lib/locale.ts).
+The app's own words are English for now. "Where to watch" already opens JustWatch for the phone's own country.
+
 ## 6. Already set, double-check
 
 - [ ] `OWNERS`: your number (opens `/owner`, `/numbers`, `/feedback`).

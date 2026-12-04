@@ -2,6 +2,7 @@ import "server-only";
 import { categorizePodcast } from "./genres";
 import type { Hit } from "./types";
 import { fold } from "./text";
+import { catalogLocale } from "./locale";
 
 const TIMEOUT_MS = 7000;
 const cache = new Map<string, { at: number; hits: Hit[] }>();
@@ -29,29 +30,33 @@ type ITunesPodcast = {
   primaryGenreName?: string;
   genres?: string[];
   releaseDate?: string;
+  /** Episodes so far: a real show has dozens or hundreds; a copycat with the same name, one or two. */
+  trackCount?: number;
 };
 
 export async function itunesPodcasts(term: string, limit: number): Promise<Hit[]> {
   const params = new URLSearchParams({
     media: "podcast",
     entity: "podcast",
+    // Which country's Apple Podcasts directory (lib/locale.ts); shows from everywhere are in each.
+    country: catalogLocale().country,
     limit: String(Math.min(Math.max(limit * 2, 10), 50)),
     term,
   });
   const res = await fetch(`https://itunes.apple.com/search?${params}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`iTunes ${res.status}`);
   const data = (await res.json()) as { results?: ITunesPodcast[] };
-  const hits = (data.results ?? [])
-    .filter((p) => p.collectionId && p.collectionName)
-    .map((p) => ({
-      key: `itunes:pod:${p.collectionId}`,
-      title: p.collectionName!,
-      author: p.artistName || null,
-      year: null,
-      coverUrl: artwork(p),
-      categories: categorizePodcast([p.primaryGenreName ?? "", ...(p.genres ?? [])].filter(Boolean)),
-    }));
-  return rankPodcasts(hits, term)
+  const results = (data.results ?? []).filter((p) => p.collectionId && p.collectionName);
+  const episodes = new Map(results.map((p) => [`itunes:pod:${p.collectionId}`, p.trackCount ?? 0]));
+  const hits = results.map((p) => ({
+    key: `itunes:pod:${p.collectionId}`,
+    title: p.collectionName!,
+    author: p.artistName || null,
+    year: null,
+    coverUrl: artwork(p),
+    categories: categorizePodcast([p.primaryGenreName ?? "", ...(p.genres ?? [])].filter(Boolean)),
+  }));
+  return rankPodcasts(hits, term, (h) => episodes.get(h.key) ?? 0)
     .filter((h) => related(h, term))
     .slice(0, limit);
 }
@@ -75,18 +80,22 @@ function artwork(p: ITunesPodcast) {
 const norm = (s: string) =>
   fold(s.replace(/['’]/g, "").replace(/&/g, " and ")).replace(/^(the|a|an) /, "");
 
-/** Exact title matches first, then titles starting with the query, then the source's order. Drops duplicate keys. */
-export function rankPodcasts(hits: Hit[], text: string): Hit[] {
+/**
+ * The show they mean first: how well the title matches ("The Daily" for "the daily"), how established the show is
+ * (Apple lists one-episode copycats named exactly like famous shows: "How I built this", 1 episode, would otherwise
+ * beat "How I Built This with Guy Raz", 893), and Apple's own order. Drops duplicate keys.
+ */
+export function rankPodcasts(hits: Hit[], text: string, episodes: (h: Hit) => number = () => 0): Hit[] {
   const wanted = norm(text);
-  const tier = (h: Hit) => {
+  const match = (h: Hit) => {
     const title = norm(h.title);
-    if (wanted && title === wanted) return 2;
-    if (wanted && title.startsWith(`${wanted} `)) return 1;
+    if (wanted && title === wanted) return 6;
+    if (wanted && title.startsWith(`${wanted} `)) return 4;
     return 0;
   };
   const unique = [...new Map(hits.map((h) => [h.key, h])).values()];
   return unique
-    .map((h, i) => ({ h, i, t: tier(h) }))
-    .sort((a, b) => b.t - a.t || a.i - b.i)
+    .map((h, i) => ({ h, s: match(h) + Math.min(Math.log2(episodes(h) + 1), 10) * 0.8 - i * 0.3 }))
+    .sort((a, b) => b.s - a.s)
     .map(({ h }) => h);
 }
