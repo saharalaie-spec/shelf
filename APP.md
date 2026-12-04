@@ -61,6 +61,23 @@ Capabilities → **+ Capability** → **Associated Domains** → add `applinks:m
 
 Then someone invited taps the link → gets the app → taps the same link again → it opens in the app, on the invite.
 
-## Not yet built
+## Push notifications
 
-- Push notifications (messages, new friends, invitees joining): needs an APNs key from the Developer account.
+The app tells people when a friend messages them, asks to be friends, joins from their invite, or says yes. Home
+offers to turn them on (iPhone then asks for permission); tapping a notification opens that page.
+
+1. **The key:** developer.apple.com → Certificates, Identifiers & Profiles → **Keys** → **+**. Name it "Trove push",
+   tick **Apple Push Notifications service (APNs)**, Continue → Register → **Download** the `.p8` file (only once:
+   keep it safe) and note its **Key ID** (10 characters).
+2. **Vercel** (Settings → Environment Variables), then Redeploy:
+   - `APNS_KEY`: open the `.p8` file in TextEdit and paste its whole text, from `-----BEGIN PRIVATE KEY-----` to
+     `-----END PRIVATE KEY-----`.
+   - `APNS_KEY_ID`: the Key ID.
+   - `APPLE_TEAM_ID` is already set.
+3. **The app:** in GitHub Desktop pull main, then in Terminal `npm ci && npm run app:sync && npm run app:open`. In
+   Xcode: App target → **Signing & Capabilities** → check **Push Notifications** is listed (if not, **+ Capability** →
+   Push Notifications). Run it on your iPhone (▶).
+4. **Try it:** open Trove on the phone, tap **Turn on notifications** on Home and allow. From another account (or ask a
+   friend), send yourself a message: the notification should arrive, and tapping it opens the conversation.
+
+Builds run from Xcode use Apple's test service and TestFlight builds the live one; Trove works out which by itself.

@@ -6,6 +6,7 @@ import { AuthError, type User } from "./auth";
 import { db } from "./db";
 import { parseIdentifier } from "./identifier";
 import { noteAccepted, noteInviteUsed } from "./notices";
+import { pushLater } from "./push";
 import { photoUrl } from "./photos";
 import { isKind, type Kind } from "./types";
 
@@ -307,11 +308,18 @@ async function createRequest(from: User, identifier: string, display: string, ta
     })
   ).rows[0];
   if (Number(recent.n) >= MAX_REQUESTS_PER_DAY) throw new AuthError("That’s a lot of requests for one day. Try again tomorrow.", 429);
-  await client.execute({
+  const added = await client.execute({
     sql: `INSERT INTO friend_requests (id, from_user, to_identifier, to_display, created_at) VALUES (?, ?, ?, ?, ?)
           ON CONFLICT (from_user, to_identifier) DO NOTHING`,
     args: [randomUUID(), from.id, identifier, display, Date.now()],
   });
+  // If they're already on Trove, a heads-up on their phone (once per request, not on asking again).
+  if (added.rowsAffected) {
+    const to =
+      targetId ??
+      (await client.execute({ sql: "SELECT id FROM users WHERE phone = ?1 OR email = ?1", args: [identifier] })).rows[0]?.id;
+    if (to) pushLater(String(to), { title: "Trove", body: `${from.name ?? "Someone"} wants to be friends on Trove.`, url: "/friends" });
+  }
   return { status: "sent" as const };
 }
 

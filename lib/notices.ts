@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { photoUrl } from "./photos";
+import { pushLater } from "./push";
 import { isSampleId } from "./sample";
 
 /**
@@ -40,7 +41,19 @@ async function notify(userId: string, kind: NoticeKind, friendId: string) {
     ],
     "write",
   );
+  // The same news on their phone.
+  if (kind === "juno") return;
+  const name = (await client.execute({ sql: "SELECT name FROM users WHERE id = ?", args: [friendId] })).rows[0]?.name;
+  pushLater(userId, { title: "Trove", body: PUSH_TEXT[kind](name ? String(name) : "Someone you invited"), url: `/u/${friendId}` });
 }
+
+/** What each kind of news says on the phone. */
+const PUSH_TEXT: Record<Exclude<NoticeKind, "juno">, (name: string) => string> = {
+  joined_invite: (n) => `${n} joined Trove from your invite. You’re friends now.`,
+  added_invite: (n) => `${n} added you with your invite link. You’re friends now.`,
+  joined_waiting: (n) => `${n} joined Trove. Your friend request is waiting for them.`,
+  accepted: (n) => `${n} accepted your friend request.`,
+};
 
 /** Someone used your invite link: they just joined, or were already here. */
 export async function noteInviteUsed(inviterId: string, friendId: string) {

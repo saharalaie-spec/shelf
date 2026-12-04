@@ -24,6 +24,13 @@ export const possessive = (name: string) => (/s$/i.test(name) ? `${name}’` : `
 export const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
 
 /** Where to learn more about an item, or listen or watch: its catalog page plus a useful next stop. */
+/** Some of the countries JustWatch covers; the phone's own region when it's one of them, else the US. */
+const JUSTWATCH = new Set(["us", "ca", "gb", "ie", "au", "nz", "de", "at", "ch", "fr", "be", "nl", "es", "pt", "it", "se", "no", "dk", "fi", "pl", "br", "mx", "ar", "in", "jp", "kr", "tr", "ae", "za"]);
+function watchCountry() {
+  const region = typeof navigator === "undefined" ? null : navigator.language?.split("-")[1]?.toLowerCase();
+  return region && JUSTWATCH.has(region) ? (region === "gb" ? "uk" : region) : "us";
+}
+
 export function itemLinks(item: Pick<Hit, "key" | "title" | "author" | "place">, kind: Kind): { label: string; href: string }[] {
   const q = encodeURIComponent(item.title);
   const k = item.key;
@@ -60,14 +67,18 @@ export function itemLinks(item: Pick<Hit, "key" | "title" | "author" | "place">,
             ? `https://www.tvmaze.com/shows/${id}`
             : `https://www.themoviedb.org/search?query=${q}`;
     return [
-      { label: "Where to watch", href: `https://www.justwatch.com/us/search?q=${q}` },
+      { label: "Where to watch", href: `https://www.justwatch.com/${watchCountry()}/search?q=${q}` },
       { label: "More about it", href: page },
     ];
   }
   if (k.startsWith("ol:/works/")) return [{ label: "More about this book", href: `https://openlibrary.org${k.slice(3)}` }];
   if (k.startsWith("gb:")) return [{ label: "More about this book", href: `https://books.google.com/books?id=${k.slice(3)}` }];
+  // Typed in, or not in a catalog: search the two that know the most books, in every language.
   const search = encodeURIComponent(`${item.title} ${item.author ?? ""}`.trim());
-  return [{ label: "More about this book", href: `https://openlibrary.org/search?q=${search}` }];
+  return [
+    { label: "Goodreads", href: `https://www.goodreads.com/search?q=${search}` },
+    { label: "Google Books", href: `https://www.google.com/search?tbm=bks&q=${search}` },
+  ];
 }
 
 /** "3 days ago", "last week": for dates only the browser should format (locale, clock). */

@@ -25,6 +25,8 @@ const config: CapacitorConfig = {
     // The keyboard shrinks the app above it instead of covering it: no page jumping while typing.
     Keyboard: { resize: "native", resizeOnFullScreen: true },
     SplashScreen: { launchAutoHide: true, launchShowDuration: 600, backgroundColor: "#F2F0EB", showSpinner: false },
+    // A notification that arrives while Trove is open still shows, as a banner.
+    PushNotifications: { presentationOptions: ["badge", "sound", "alert"] },
   },
 };
 

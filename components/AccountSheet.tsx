@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/client";
+import { savedPushToken } from "@/lib/push-client";
 import { FeedbackSheet } from "./FeedbackSheet";
 import { Sheet } from "./Sheet";
 import { Avatar, Button, Icon, Switch, useHydrated } from "./ui";
@@ -170,7 +171,8 @@ function AccountBody({
 
   const signOut = async (everywhere: boolean) => {
     setLeaving(everywhere ? "everywhere" : "here");
-    await api("/api/auth/logout", { body: { everywhere } }).catch(() => {});
+    // This phone stops getting your notifications too (all your phones, when signing out everywhere).
+    await api("/api/auth/logout", { body: { everywhere, pushToken: savedPushToken() } }).catch(() => {});
     window.location.reload();
   };
 

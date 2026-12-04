@@ -10,7 +10,7 @@ const LOOK_BACK_MS = 120 * 24 * 60 * 60 * 1000;
 export async function loadNumbers(now = Date.now()): Promise<Numbers> {
   const client = await db();
   const from = now - LOOK_BACK_MS;
-  const [users, activity, itemEvents, thanks, friendships, saved, started] = await Promise.all([
+  const [users, activity, itemEvents, thanks, friendships, saved, started, pmf] = await Promise.all([
     client.execute("SELECT id, name, phone, email, created_at, invited_by, came_via FROM users"),
     client.execute({ sql: "SELECT user_id, visitor, action, ref, at FROM activity WHERE at >= ?", args: [from] }),
     client.execute({ sql: "SELECT user_id, at FROM item_events WHERE at >= ?", args: [from] }),
@@ -18,6 +18,7 @@ export async function loadNumbers(now = Date.now()): Promise<Numbers> {
     client.execute("SELECT user_id, friend_id FROM friendships"),
     client.execute({ sql: "SELECT user_id, rec_user_id, added_at FROM books WHERE rec_user_id IS NOT NULL AND added_at >= ?", args: [from] }),
     client.execute("SELECT applied_at FROM migrations WHERE id = '2026-10-24-metrics'"),
+    client.execute("SELECT user_id, answer, reason, at FROM pmf_answers"),
   ]);
   const str = (v: unknown) => (v == null ? null : String(v));
   return computeNumbers({
@@ -45,6 +46,7 @@ export async function loadNumbers(now = Date.now()): Promise<Numbers> {
     savedFromFriends: saved.rows
       .filter((r) => !isSampleId(String(r.rec_user_id)))
       .map((r) => ({ userId: String(r.user_id), at: Number(r.added_at) })),
+    pmf: pmf.rows.map((r) => ({ userId: String(r.user_id), answer: String(r.answer), reason: str(r.reason), at: Number(r.at) })),
     since: Number(started.rows[0]?.applied_at ?? now),
     now,
     timeZone: timeZone(),

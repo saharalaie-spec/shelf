@@ -401,6 +401,32 @@ const MIGRATIONS: { id: string; statements: string[] }[] = [
       `CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)`,
     ],
   },
+  {
+    id: "2026-12-02-pmf",
+    statements: [
+      // "How would you feel if you could no longer use Trove?": each person's latest answer (lib/pmf.ts).
+      `CREATE TABLE IF NOT EXISTS pmf_answers (
+        user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        answer TEXT NOT NULL,
+        reason TEXT,
+        at INTEGER NOT NULL
+      )`,
+    ],
+  },
+  {
+    id: "2026-12-02-push",
+    statements: [
+      // Where to send someone's notifications: one row per phone with the app (lib/push.ts). `env` is Apple's
+      // "sandbox" for builds run from Xcode, "production" for TestFlight and the App Store.
+      `CREATE TABLE IF NOT EXISTS push_tokens (
+        token TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        env TEXT,
+        updated_at INTEGER NOT NULL
+      )`,
+      `CREATE INDEX IF NOT EXISTS push_tokens_user ON push_tokens (user_id)`,
+    ],
+  },
 ];
 
 async function migrate(client: Client) {

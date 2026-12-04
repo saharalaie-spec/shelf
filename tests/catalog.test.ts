@@ -308,7 +308,7 @@ describe("live sources", () => {
     const calls = stubFetch({ itunesPodcast: ITUNES_PODCASTS });
     const hits = await searchCatalog("podcast", "Huberman Lab");
     expect(calls.map((c) => c.url.href)).toEqual([
-      "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=16&term=Huberman+Lab",
+      "https://itunes.apple.com/search?media=podcast&entity=podcast&country=US&limit=16&term=Huberman+Lab",
     ]);
     expect(titles(hits)).toEqual(["Huberman Lab", "Huberman Lab Clips", "Andrew Huberman Fan Talk"]);
     expect(hits[0]).toEqual({
@@ -348,7 +348,7 @@ describe("live sources", () => {
     const hits = await searchCatalog("screen", "dune");
     expect(calls.map((c) => c.url.href).sort()).toEqual([
       "https://api.tvmaze.com/search/shows?q=dune",
-      "https://itunes.apple.com/search?media=movie&entity=movie&limit=16&term=dune",
+      "https://itunes.apple.com/search?media=movie&entity=movie&country=US&limit=16&term=dune",
       "https://v3.sg.media-imdb.com/suggestion/x/dune.json?includeVideos=0",
     ]);
     expect(hits.map((h) => h.key)).toEqual([
@@ -423,7 +423,7 @@ describe("live sources", () => {
     expect(calls).toHaveLength(1);
     const { url, headers } = calls[0];
     expect(url.origin + url.pathname).toBe("https://api.themoviedb.org/3/search/multi");
-    expect(Object.fromEntries(url.searchParams)).toEqual({ query: "dune", include_adult: "false", api_key: "v3key123" });
+    expect(Object.fromEntries(url.searchParams)).toEqual({ query: "dune", include_adult: "false", api_key: "v3key123", language: "en-US", region: "US" });
     expect(headers.get("Authorization")).toBeNull();
 
     expect(hits.map((h) => h.key)).toEqual(["tmdb:movie:438631", "tmdb:movie:693134", "tmdb:tv:90228", "tmdb:movie:1001"]);
@@ -460,5 +460,39 @@ describe("live sources", () => {
     expect(calls.map((c) => c.url.hostname).sort()).toEqual(["api.themoviedb.org", "api.tvmaze.com", "itunes.apple.com", "v3.sg.media-imdb.com"]);
     expect(hits.length).toBe(5);
     expect(hits.every((h) => /^(itunes:movie|tvmaze):/.test(h.key))).toBe(true);
+  });
+});
+
+describe("podcast results that have nothing to do with the search", () => {
+  it("are left out", async () => {
+    const { related } = await import("@/lib/podcasts");
+    const show = (title: string, author: string | null = null) => ({ key: "k", title, author, year: null, coverUrl: null, categories: [] });
+    expect(related(show("Hardcore History", "Dan Carlin"), "hardcore histroy")).toBe(true);
+    expect(related(show("A Dude And A Bro Podcast Show"), "hardcore histroy")).toBe(false);
+    expect(related(show("‌BPLUS بی‌پلاس پادکست فارسی"), "بی‌پلاس")).toBe(true);
+    expect(related(show("Radio Marz | پادکست فارسی رادیو مرز"), "رادیو مرز")).toBe(true);
+    expect(related(show("The Daily", "The New York Times"), "new york")).toBe(true);
+  });
+});
+
+describe("film & TV when a source has nothing", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  it("asks the next source, and leaves out announced 'Untitled' titles", async () => {
+    vi.stubEnv("TMDB_API_KEY", "");
+    const { searchScreen } = await import("@/lib/screen");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request) => {
+        const url = String(input);
+        if (url.includes("media-imdb")) return Response.json({ d: [{ id: "tt1", l: "Untitled Nader Sequel", qid: "movie" }] });
+        if (url.includes("tvmaze")) return Response.json([]);
+        return Response.json({ results: [{ trackId: 7, trackName: "A Separation", releaseDate: "2011-01-01" }] });
+      }),
+    );
+    const hits = await searchScreen("Nader zzz", 5);
+    expect(hits.map((h) => h.title)).toEqual(["A Separation"]);
   });
 });

@@ -78,10 +78,11 @@ describe("book search", () => {
     expect(asked.sort()).toEqual(["Take the lea", "Take the lea*"]);
     expect(hits.map((h) => h.title)).toEqual(["Take the Lead", "Take the Leader's Path", "Bible"]);
 
-    // Matching an import's titles asks once per book: no extra half-word search.
+    // Matching an import's titles makes no half-word search (Google Books is asked too, as Open Library had no match).
     asked.length = 0;
     await findBooks({ q: "Take the lead" }, 5);
-    expect(asked).toEqual(["Take the lead"]);
+    expect(asked).not.toContain("Take the lead*");
+    expect(asked[0]).toBe("Take the lead");
   });
 
   it("asks Google Books too when nothing on Open Library matches all you typed, like the author", async () => {
@@ -159,5 +160,31 @@ describe("book search", () => {
       }),
     );
     expect((await findBooks({ q: "Piranesi", typing: true }, 5)).map((h) => h.title)).toEqual(["Piranesi"]);
+  });
+});
+
+describe("books in Persian (and any script)", () => {
+  it("match their catalog entry", async () => {
+    const { matchShare, sameTitle, titleOverlap, pickMatch } = await import("@/lib/books");
+    const title = "صخره یقین در اقیانوس شک";
+    expect(matchShare(title, "صخره يقين در اقيانوس شك", "")).toBe(1);
+    expect(sameTitle(title, `${title}: رمان`)).toBe(true);
+    expect(sameTitle("بوف کور", "صخره یقین")).toBe(false);
+    expect(titleOverlap(title, title)).toBe(1);
+    const hits = [
+      { key: "gb:1", title: "بوف کور", author: "صادق هدایت", year: null, coverUrl: null, categories: [] },
+      { key: "gb:2", title: "صخره يقين در اقيانوس شك", author: null, year: null, coverUrl: null, categories: [] },
+    ];
+    expect(pickMatch({ title }, hits)?.key).toBe("gb:2");
+    expect(pickMatch({ title: "Война и мир" }, [{ ...hits[0], key: "ol:3", title: "Война и мир" }])?.key).toBe("ol:3");
+  });
+});
+
+describe("authors in another script", () => {
+  it("don't make the same book look like another one", () => {
+    const hit = { key: "ol:/works/1", title: "بوف کور", author: "Ṣādiq Hidāyat", year: 1962, coverUrl: null, categories: [] };
+    expect(pickMatch({ title: "بوف کور", author: "صادق هدایت" }, [hit])?.key).toBe("ol:/works/1");
+    // Both in Latin letters and different: still another book.
+    expect(pickMatch({ title: "Circe", author: "Madeline Miller" }, [{ ...hit, title: "Circe", author: "Somebody Else" }])).toBeNull();
   });
 });

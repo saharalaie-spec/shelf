@@ -15,9 +15,9 @@ Who does each: **you** (accounts, money, testing) or **Claude** (code).
    screen, which the approval asks for.
 2. ~~**Sign-in by email.**~~ Done: codes come from hello@mytrove.me through Resend.
 3. ~~**Apple Developer Program**~~ Done; `APPLE_TEAM_ID` is set.
-4. **Phone features.** Claude, once the Apple account is approved: push notifications (messages, new friends,
-   invitees joining), invite links that open the app, the iPhone share sheet. You: one key and the Team ID from the
-   Apple account.
+4. **Phone features.** Built: push notifications (messages, friend requests, invitees joining, yeses) and invite
+   links that open the app. You: the APNs key, `APNS_KEY` and `APNS_KEY_ID` in Vercel, and a new build from Xcode
+   (APP.md, "Push notifications").
 5. **TestFlight public link** (step 7). You: upload a build from Xcode; Claude: the steps. Then share one link with
    your first friends; no App Store yet.
 6. **Brand.** Claude: "Keep what you love. Find what's next." and the new mission on the sign-in screen, the app
@@ -74,7 +74,8 @@ Pick one or both.
 - [ ] Create a project at console.cloud.google.com.
 - [ ] **Books API** (free): APIs & Services → Library → Books API → Enable. Create an API key (Credentials → Create
   credentials → API key), restrict it to the Books API. Set `GOOGLE_BOOKS_API_KEY`. Makes book search find what Open
-  Library doesn't have.
+  Library doesn't have, above all books in Persian and other languages. Without a key Google allows no searches at
+  all, so today only Open Library is searched.
 - [ ] **Places API (New)** (needs billing turned on; Google gives a monthly free allowance, then charges per search):
   enable it, create a second key restricted to it. Set `GOOGLE_PLACES_API_KEY`. Makes spot search and Go out's ideas
   use Google Maps. Set a budget alert (Billing → Budgets & alerts) so a surprise can't happen.
@@ -91,8 +92,18 @@ Pick one or both.
 
 ## 5. Free extras
 
-- [ ] `TMDB_API_KEY` from themoviedb.org (free): better movie & TV search and posters.
+- [ ] `TMDB_API_KEY` from themoviedb.org (free): better movie & TV search and posters, and the only source that finds
+  films by their Persian (or other non-Latin) titles. Without it, Film & TV relies on IMDb's search box, which has no
+  official API and could be blocked at any time.
 - [ ] `FEEDBACK_EMAIL`: to get feedback by email as well as on `/feedback`.
+
+## Other countries and languages (later)
+
+Search works in any language already: Persian, Russian, Japanese titles and places are found and matched. What's set
+for the US is which edition of each catalog answers: Apple's podcast and film store, TMDB's titles and release
+years, and the language map names come back in. To set Trove up for another country, set `TROVE_COUNTRY` (two
+letters, like `CA` or `GB`) and `TROVE_LANGUAGE` (like `en` or `fr`) in Vercel; nothing else changes (lib/locale.ts).
+The app's own words are English for now. "Where to watch" already opens JustWatch for the phone's own country.
 
 ## 6. Already set, double-check
 

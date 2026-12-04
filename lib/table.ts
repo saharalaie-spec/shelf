@@ -3,6 +3,7 @@ import { db } from "./db";
 import { circlesOn } from "./social";
 import { photoUrl } from "./photos";
 import { isKind, isStatus, type Area, type BBox, type Kind, type PlaceInfo, type Status } from "./types";
+import { fold } from "./text";
 
 /**
  * The Table: what your friends are into, grouped by the thing rather than the person, so it reads the same
@@ -61,13 +62,7 @@ export type FriendsTable = {
 };
 
 /** "The Name of the Wind!" and "the name of the wind" are the same thing. */
-export const sameThing = (kind: string, title: string) =>
-  `${kind}:${title
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()}`;
+export const sameThing = (kind: string, title: string) => `${kind}:${fold(title.normalize("NFKC"))}`;
 
 function parseJson<T>(raw: unknown, fallback: T): T {
   if (raw == null) return fallback;

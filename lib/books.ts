@@ -2,6 +2,7 @@ import "server-only";
 import { categorize } from "./categories";
 import { fixtureSearch } from "./fixture-books";
 import type { Hit, Candidate, MatchResult } from "./types";
+import { fold } from "./text";
 
 const TIMEOUT_MS = 7000;
 const cache = new Map<string, { at: number; hits: Hit[] }>();
@@ -35,13 +36,42 @@ export async function findBooks(query: Query, limit = 8): Promise<Hit[]> {
   return cached(key, async () => {
     if (process.env.BOOKS_PROVIDER === "fixture") return fixtureSearch(query, limit);
     if (query.typing && query.q) return asTheyType(query.q, limit);
-    try {
-      return await openLibrary(query, limit);
-    } catch (err) {
-      console.warn("Open Library failed, trying Google Books:", (err as Error).message);
-      return googleBooks(query, limit);
+    if (query.isbn) {
+      try {
+        return await openLibrary(query, limit);
+      } catch (err) {
+        console.warn("Open Library failed, trying Google Books:", (err as Error).message);
+        return googleBooks(query, limit);
+      }
     }
+    // A title (and author) or free text: Google Books too when Open Library has nothing that matches it.
+    return bothCatalogs(query, limit);
   });
+}
+
+/**
+ * Open Library, and Google Books when Open Library has no book with this title (it's thin on newer books and on many
+ * languages): both lists together, Open Library's first. Throws only if both failed.
+ */
+async function bothCatalogs(query: Query, limit: number): Promise<Hit[]> {
+  let failed: unknown = null;
+  const ol = await openLibrary(query, limit).catch((err) => {
+    failed = err;
+    return [] as Hit[];
+  });
+  const wanted = query.title ?? query.q ?? "";
+  if (ol.some((h) => titleOverlap(wanted, h.title) >= 0.6 || matchShare(wanted, h.title, h.author) === 1)) return ol;
+  const gb = await googleBooks(query, limit).catch((err) => {
+    console.warn("Google Books failed:", (err as Error).message);
+    return [] as Hit[];
+  });
+  if (!ol.length && !gb.length && failed) throw failed;
+  const seen = new Set<string>();
+  const id = (h: Hit) => `${plain(h.title.split(/[:(]/)[0])}|${plain(h.author?.split(",")[0] ?? "").split(" ").pop()}`;
+  const first = (h: Hit) => titleOverlap(wanted, h.title) >= 0.6 && !aboutAnother(h.title, wanted);
+  return [...gb.filter(first), ...ol, ...gb]
+    .filter((h) => !seen.has(id(h)) && seen.add(id(h)))
+    .slice(0, limit);
 }
 
 /**
@@ -67,7 +97,7 @@ async function asTheyType(q: string, limit: number): Promise<Hit[]> {
   const both = [...ol, ...gb].filter((h) => !seen.has(id(h)) && seen.add(id(h)));
   // Best match first; ties keep their place (Open Library's ranking, then Google's).
   return both
-    .map((h, i) => ({ h, i, s: share(h) }))
+    .map((h, i) => ({ h, i, s: share(h) - (aboutAnother(h.title, q) ? 0.5 : 0) }))
     .sort((a, b) => b.s - a.s || a.i - b.i)
     .slice(0, limit)
     .map(({ h }) => h);
@@ -90,14 +120,7 @@ export async function bookCover(title: string, author: string | null): Promise<s
   return null;
 }
 
-const plain = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .replace(/^(the|a|an) /, "");
+const plain = (s: string) => fold(s).replace(/^(the|a|an) /, "");
 /** "Sapiens" and "Sapiens: A Brief History of Humankind" are the same book; "Dune" and "Dune Messiah" aren't. */
 export function sameTitle(a: string, b: string) {
   const [x, y] = [plain(a.split(/[:(]/)[0]), plain(b.split(/[:(]/)[0])];
@@ -114,6 +137,20 @@ export async function searchText(text: string, limit = 8, { typing = false } = {
   return hits.length ? hits : findBooks({ q: text.trim(), typing }, limit);
 }
 
+/**
+ * A book about another book: "Summary of Atomic Habits", "Educated: Study Guide", "Becoming Quotes Coloring Book".
+ * They name the famous book, so they match it well; they go after the real one unless that's what was typed.
+ */
+const DERIVED = ["summary", "summaries", "study guide", "workbook", "analysis", "journal", "coloring book", "quotes", "sparknotes", "cliffsnotes", "trivia", "box set", "collection set", "books collection"];
+export function aboutAnother(title: string, typed: string) {
+  const t = ` ${plain(title)} `;
+  const q = ` ${plain(typed)} `;
+  return DERIVED.some((w) => t.includes(` ${w} `) && !q.includes(` ${w} `));
+}
+
+/** Whether text is written in Latin letters (English, Spanish, "Ṣādiq Hidāyat"), as opposed to Persian, Russian… */
+const latin = (s: string) => !/[^\p{Script=Latin}\p{N}\p{P}\p{Z}\p{M}\p{S}]/u.test(s);
+
 /** "Meditations by Marcus Aurelius" → { title, author }; anything else is a free-text query. */
 export function splitTitleAuthor(text: string): Query {
   const m = text.match(/^(.+?)\s+(?:by|—|–|-)\s+(.+)$/i);
@@ -121,8 +158,8 @@ export function splitTitleAuthor(text: string): Query {
   return { q: text.trim() };
 }
 
-// Little words that don't tell titles apart.
-const SMALL = new Set(["the", "a", "an", "of", "and", "in", "on", "to", "for", "la", "le", "el", "de"]);
+// Little words that don't tell titles apart (English, a few European, and Persian: and, in, of, to, with).
+const SMALL = new Set(["the", "a", "an", "of", "and", "in", "on", "to", "for", "la", "le", "el", "de", "و", "در", "از", "به", "با"]);
 /** A title's own words: before any subtitle (":", " - ", "("), without the little ones. */
 const mainWords = (t: string) => words(t.split(/:|\s[-–—]\s|\(/)[0]).filter((w) => !SMALL.has(w));
 
@@ -144,7 +181,10 @@ export function pickMatch(input: { title: string; author?: string }, hits: Hit[]
   for (const h of hits) {
     const title = titleOverlap(input.title, h.title);
     if (title < 0.6) continue;
-    const author = input.author ? Math.max(matchShare(input.author, h.author ?? ""), matchShare(h.author ?? "", input.author)) : null;
+    // An author written in another script ("صادق هدایت" and "Ṣādiq Hidāyat") can't be compared letter by letter: the
+    // title decides.
+    const comparable = input.author && h.author && latin(input.author) === latin(h.author);
+    const author = comparable ? Math.max(matchShare(input.author!, h.author!), matchShare(h.author!, input.author!)) : null;
     // A clear title match with a different author is another book of the same name.
     if (author !== null && h.author && author === 0) continue;
     const score = title + (author ?? 0) * 0.5;
@@ -215,7 +255,7 @@ async function openLibrary(query: Query, limit: number): Promise<Hit[]> {
   const wanted = query.title ?? query.q ?? "";
   // Typing: the last word may be half done ("take the lea"), so also ask for words starting with it ("lea*"). Whichever
   // answers, the results are ranked together by how well they match.
-  const prefix = query.typing && query.q && /[a-z0-9]{2,}$/i.test(query.q) ? `${query.q}*` : null;
+  const prefix = query.typing && query.q && /[\p{L}\p{N}]{2,}$/u.test(query.q) ? `${query.q}*` : null;
   const [plain, partial] = await Promise.allSettled([
     openLibraryDocs(query, limit),
     prefix ? openLibraryDocs({ q: prefix }, limit) : Promise.resolve([]),
@@ -292,8 +332,13 @@ function rank(d: OLDoc, index: number, wanted: string) {
   const title = plain(d.title);
   const typed = plain(wanted);
   let score = matchShare(wanted, d.title, d.author_name?.join(" ") ?? null) * 10;
+  if (aboutAnother(d.title, wanted)) score -= 8;
   if (typed && title === typed) score += 3;
   if (typed && title.startsWith(typed)) score += 4;
+  // "becoming michelle obama": the title, then its author's name, is as exact as it gets.
+  const rest = typed.startsWith(`${title} `) ? typed.slice(title.length).trim() : "";
+  const by = words(d.author_name?.join(" ") ?? "");
+  if (title && rest && words(rest).every((w) => by.includes(w))) score += 7;
   score += Math.min(Math.log2((d.edition_count ?? 1) + 1), 10) * 0.4;
   if (d.cover_i) score += 0.5;
   return score - index * 0.3;

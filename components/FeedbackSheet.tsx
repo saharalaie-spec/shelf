@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/lib/client";
+import { PmfQuestion } from "./PmfQuestion";
 import { Sheet } from "./Sheet";
 import { Button, Icon } from "./ui";
 import { appendSaid, useDictation } from "./useDictation";
@@ -71,6 +72,10 @@ export function FeedbackSheet({ open, onOpenChange }: { open: boolean; onOpenCha
         <Button onClick={send} loading={sending} disabled={!text.trim() && !interim.trim()} className="mt-3 mb-3 w-full" icon={<Icon name="arrow" size={18} />}>
           Send
         </Button>
+        {/* The one question that says most about whether Trove meets a need. Answering again replaces the answer. */}
+        <div className="mt-4 mb-4 border-t border-line pt-5">
+          <PmfQuestion />
+        </div>
       </div>
     </Sheet>
   );
