@@ -60,3 +60,30 @@ describe("login codes under concurrent requests", () => {
     }
   });
 });
+
+describe("Apple's reviewer sign-in", () => {
+  const email = { kind: "email" as const, value: "review@mytrove.me", display: "review@mytrove.me" };
+  it("signs in with the fixed code, sending nothing, and only for that email", async () => {
+    process.env.REVIEW_LOGIN = "Review@mytrove.me 482913";
+    try {
+      expect(await auth.startLogin(email)).toEqual({});
+      await expect(auth.verifyLogin(email, "111111")).rejects.toThrow(/didn’t match/);
+      await expect(auth.verifyLogin(email, "482913")).resolves.toMatchObject({ isNew: true });
+      // Anyone else still gets a code of their own.
+      const other = { kind: "email" as const, value: "someone@example.com", display: "someone@example.com" };
+      const { devCode } = await auth.startLogin(other);
+      expect(devCode).toMatch(/^\d{6}$/);
+    } finally {
+      delete process.env.REVIEW_LOGIN;
+    }
+  });
+  it("does nothing when unset or malformed", async () => {
+    process.env.REVIEW_LOGIN = "review@mytrove.me 12";
+    try {
+      const { devCode } = await auth.startLogin({ ...email, value: "review2@mytrove.me" });
+      expect(devCode).toMatch(/^\d{6}$/);
+    } finally {
+      delete process.env.REVIEW_LOGIN;
+    }
+  });
+});

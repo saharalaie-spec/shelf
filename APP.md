@@ -34,6 +34,13 @@ Inside the app, the phone's own keyboard handling shrinks the app above the keyb
 With a free Apple ID, the app stays installed for 7 days at a time; press ▶ again to renew it. TestFlight (below)
 doesn't have that limit.
 
+## A sign-in for Apple's reviewers
+
+Beta App Review (TestFlight's public link) and App Store review sign in, and can't receive a code. In Vercel set
+`REVIEW_LOGIN` to an email and a 6-digit code of your choosing, like `review@mytrove.me 482913`, and redeploy: that
+email signs in with that code and nothing is sent. Give Apple both under "Sign-in required". Add the email to
+`NOT_COUNTED` so its activity stays out of the numbers. Remove `REVIEW_LOGIN` when no review is pending if you like.
+
 ## TestFlight (after the Developer Program approves you)
 
 1. **App Store Connect** (appstoreconnect.apple.com) → Apps → **+** → New App: platform iOS, name **Trove**, bundle
