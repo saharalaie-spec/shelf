@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { pushPermission, turnOnPush } from "@/lib/push-client";
+import { pushPermission, sendSavedPushToken, turnOnPush } from "@/lib/push-client";
 import { Button, Icon } from "./ui";
 
 const LATER = "trove:push:later";
@@ -15,6 +15,11 @@ const LATER_MS = 30 * 24 * 60 * 60 * 1000;
 export function PushPrompt() {
   const [show, setShow] = useState(false);
   const [asking, setAsking] = useState(false);
+
+  // Signed in now: this phone's notifications are for this person (it may have been someone else, or no one, before).
+  useEffect(() => {
+    sendSavedPushToken().catch(() => {});
+  }, []);
 
   useEffect(() => {
     let later = 0;

@@ -2,7 +2,6 @@
 
 import { Capacitor } from "@capacitor/core";
 import { PushNotifications } from "@capacitor/push-notifications";
-import { api } from "./client";
 import { inApp } from "./native";
 
 /**
@@ -37,7 +36,7 @@ export async function startPush(open: (url: string) => void) {
     } catch {
       // Not remembered: it's still sent.
     }
-    api("/api/push", { body: { token: value } }).catch(() => {});
+    void sendToken(value);
   });
   await PushNotifications.addListener("registrationError", (err) => console.warn("Push registration failed:", err.error));
   await PushNotifications.addListener("pushNotificationActionPerformed", ({ notification }) => {
@@ -45,6 +44,21 @@ export async function startPush(open: (url: string) => void) {
     if (typeof url === "string" && url.startsWith("/")) open(url);
   });
   if ((await PushNotifications.checkPermissions()).receive === "granted") await PushNotifications.register();
+}
+
+/**
+ * Tells Trove this phone's token, for whoever is signed in. Not through api(): signed out, Trove answers 401 and api()
+ * reloads the page, which registers again, gets 401 again, and so on: the sign-in screen would never stop reloading.
+ * Signed out, it's simply not sent; signing in sends it (sendSavedPushToken).
+ */
+async function sendToken(token: string) {
+  await fetch("/api/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) }).catch(() => {});
+}
+
+/** Once signed in (Home): send the token this phone already has, so notifications reach whoever signed in on it. */
+export async function sendSavedPushToken() {
+  const token = savedPushToken();
+  if (pushAvailable() && token && (await PushNotifications.checkPermissions()).receive === "granted") await sendToken(token);
 }
 
 /** "prompt" until they've been asked; "unavailable" on the website or an app build without notifications. */
