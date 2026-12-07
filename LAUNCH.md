@@ -15,9 +15,8 @@ Who does each: **you** (accounts, money, testing) or **Claude** (code).
    screen, which the approval asks for.
 2. ~~**Sign-in by email.**~~ Done: codes come from hello@mytrove.me through Resend.
 3. ~~**Apple Developer Program**~~ Done; `APPLE_TEAM_ID` is set.
-4. **Phone features.** Built: push notifications (messages, friend requests, invitees joining, yeses) and invite
-   links that open the app. You: the APNs key, `APNS_KEY` and `APNS_KEY_ID` in Vercel, and a new build from Xcode
-   (APP.md, "Push notifications").
+4. ~~**Phone features.**~~ Done: push notifications work on the iPhone (messages, friend requests, invitees
+   joining, yeses), and invite links open the app.
 5. **TestFlight public link** (step 7). You: upload a build from Xcode; Claude: the steps. Then share one link with
    your first friends; no App Store yet.
 6. **Brand.** Claude: "Keep what you love. Find what's next." and the new mission on the sign-in screen, the app
