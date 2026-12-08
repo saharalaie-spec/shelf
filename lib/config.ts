@@ -24,6 +24,16 @@ export const iosAppUrl = () => process.env.IOS_APP_URL?.trim() || null;
 /** The Apple Developer Team ID, for links that open the app (apple-app-site-association). */
 export const appleTeamId = () => process.env.APPLE_TEAM_ID?.trim() || null;
 
+/**
+ * One sign-in for Apple's reviewers (TestFlight and App Store review can't receive a code): REVIEW_LOGIN is an email
+ * and a fixed 6-digit code, "review@mytrove.me 482913". That email signs in with that code, and no code is sent. Unset
+ * when not under review. Everything else about the account is normal (the same tries and limits).
+ */
+export function reviewLogin(): { email: string; code: string } | null {
+  const m = process.env.REVIEW_LOGIN?.trim().match(/^(\S+@\S+)\s+(\d{6})$/);
+  return m ? { email: m[1].toLowerCase(), code: m[2] } : null;
+}
+
 export const emailConfigured = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
 
 const isProduction = () => process.env.NODE_ENV === "production";

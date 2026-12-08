@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { trackSignup, trackVisit } from "./activity";
+import { reviewLogin } from "./config";
 import { db } from "./db";
 import { deliverCode } from "./delivery";
 import { noteJoined } from "./notices";
@@ -67,7 +68,10 @@ const hashToken = (token: string) => createHash("sha256").update(token).digest("
 export async function startLogin(to: Identifier) {
   const client = await db();
   const now = Date.now();
-  const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+  // Apple's reviewer signs in with the fixed code they were given; nothing is sent (lib/config.ts, REVIEW_LOGIN).
+  const review = reviewLogin();
+  const forReviewer = review !== null && to.kind === "email" && to.value === review.email;
+  const code = forReviewer ? review.code : randomInt(0, 1_000_000).toString().padStart(6, "0");
   const windowOpen = now - SEND_WINDOW_MS;
 
   // One statement claims the send, so simultaneous requests can't slip past the limits:
@@ -98,6 +102,7 @@ export async function startLogin(to: Identifier) {
     throw new AuthError("Too many codes requested. Try again in a few minutes.", 429);
   }
 
+  if (forReviewer) return {};
   try {
     return await deliverCode(to, code);
   } catch (err) {
