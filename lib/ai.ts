@@ -43,19 +43,34 @@ export function keyShape(raw = process.env.ANTHROPIC_API_KEY) {
   return `The key here starts with “${start}…” and is ${key.length} characters; a real one starts with “sk-ant-api03-” and is about 100.`;
 }
 
-/** Why a Claude request failed, in words that say what to fix, instead of a bare "Something went wrong". */
+/** What people see when ideas or photo reading can't run because of the setup (key, credit): nothing technical. */
+const UNAVAILABLE = "Ideas and photo reading aren’t available right now. Try again a little later.";
+
+/**
+ * Why a Claude request failed. People get a plain message; what to fix (a wrong key and what it looks like, no credit
+ * left, a key without access) goes to the server log, for whoever runs Trove (Vercel → Logs, "Claude").
+ */
 export function aiProblem(err: unknown): unknown {
   if (!(err instanceof Anthropic.APIError)) return err;
-  console.error("Claude request failed:", err.status, err.message);
   const said = (err.error as { error?: { message?: string } } | undefined)?.error?.message ?? "";
-  if (err instanceof Anthropic.AuthenticationError) return new AuthError(`AI is off: Anthropic rejected the API key. ${keyShape()}`, 503);
-  if (/credit balance/i.test(said)) return new AuthError("AI is off: the Anthropic account is out of credit.", 503);
-  if (err instanceof Anthropic.PermissionDeniedError) return new AuthError("AI is off: this Anthropic key isn’t allowed to make this request.", 503);
+  console.error("Claude request failed:", err.status, said || err.message);
+  if (err instanceof Anthropic.AuthenticationError) {
+    console.error(`Claude: Anthropic rejected ANTHROPIC_API_KEY. ${keyShape()}`);
+    return new AuthError(UNAVAILABLE, 503);
+  }
+  if (/credit balance/i.test(said)) {
+    console.error("Claude: the Anthropic account is out of credit (console.anthropic.com → Billing).");
+    return new AuthError(UNAVAILABLE, 503);
+  }
+  if (err instanceof Anthropic.PermissionDeniedError) {
+    console.error("Claude: this key isn't allowed to make this request (spend limit or access; console.anthropic.com → Limits).");
+    return new AuthError(UNAVAILABLE, 503);
+  }
   if (err instanceof Anthropic.RateLimitError) return new AuthError("Lots of requests right now. Try again in a minute.", 429);
   if (err instanceof Anthropic.APIConnectionError || err instanceof Anthropic.InternalServerError) {
     return new AuthError("Couldn’t reach Claude just now. Try again in a minute.", 503);
   }
-  return new AuthError(`Claude couldn’t do that: ${said || err.message}`.slice(0, 240), 502);
+  return new AuthError("That didn’t work this time. Try again in a minute.", 502);
 }
 
 const SCHEMA = {
